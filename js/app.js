@@ -24,6 +24,10 @@
   let clockInterval = null;
   let zoneAdvanceTimeout = null;
 
+  // Auto possession-switch visual feedback state
+  let justAutoSwitchedMode = null; // 'OFFENCE' | 'DEFENCE' | null
+  let possSwitchToastTimer = null;
+
   function loadSavedState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -35,6 +39,11 @@
             parsed.selectedTeamKey = 'B11_DD2';
             parsed.teamName = 'B11 Dunker 2';
             parsed.folderPrefix = '2026Summer_B11_DD2_';
+          }
+          // Upgrade untouched legacy 20:00 default clock to 18:00
+          if (parsed.events.length === 0 && parsed.periodDurationSeconds === 1200 && parsed.clockRemainingSeconds === 1200) {
+            parsed.periodDurationSeconds = 18 * 60;
+            parsed.clockRemainingSeconds = 18 * 60;
           }
           return parsed;
         }
@@ -177,7 +186,7 @@
     if (matchState.currentPeriod === newPeriod) return;
     matchState.clockRunning = false;
     matchState.currentPeriod = newPeriod;
-    matchState.clockRemainingSeconds = matchState.periodDurationSeconds || 1200;
+    matchState.clockRemainingSeconds = matchState.periodDurationSeconds || 1080;
     saveState();
     renderApp();
   };
@@ -242,7 +251,7 @@
         </div>
       </div>
       <div class="clock-modal-actions">
-        <button class="btn-secondary" onclick="window.adjustClockBySeconds(${(matchState.periodDurationSeconds || 1200) - matchState.clockRemainingSeconds})">Reset to ${window.formatClockMMSS(matchState.periodDurationSeconds || 1200)}</button>
+        <button class="btn-secondary" onclick="window.adjustClockBySeconds(${(matchState.periodDurationSeconds || 1080) - matchState.clockRemainingSeconds})">Reset to ${window.formatClockMMSS(matchState.periodDurationSeconds || 1080)}</button>
         <button class="btn-success" onclick="window.closeClockAdjustModal(); window.toggleClockRunning();">▶ Resume Clock</button>
       </div>
     `;
@@ -397,14 +406,47 @@
     commitWizardEvent();
   };
 
+  // Actions that definitely change possession:
+  // Offence -> Defence: +2 PT FG made, +3 PT FG made, Turnover, Offence Foul
+  // Defence -> Offence: DREB, STL
+  const AUTO_POSSESSION_SWITCH_MAP = {
+    '2PT_MADE': 'DEFENCE',
+    '3PT_MADE': 'DEFENCE',
+    'TO': 'DEFENCE',
+    'FOUL_OFF': 'DEFENCE',
+    'DREB': 'OFFENCE',
+    'STL': 'OFFENCE'
+  };
+
+  function showPossessionSwitchToast(newMode, actionLabel) {
+    const toast = document.getElementById('possession-switch-toast');
+    if (!toast) return;
+    if (possSwitchToastTimer) clearTimeout(possSwitchToastTimer);
+    toast.classList.remove('hidden', 'to-offence', 'to-defence');
+    // Force reflow so animation replays on consecutive switches
+    void toast.offsetWidth;
+    if (newMode === 'DEFENCE') {
+      toast.classList.add('to-defence');
+      toast.innerHTML = `🔄 ${actionLabel} → Switched to 🛡️ DEFENCE`;
+    } else {
+      toast.classList.add('to-offence');
+      toast.innerHTML = `🔄 ${actionLabel} → Switched to 🏀 OFFENCE`;
+    }
+    possSwitchToastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+    }, 2200);
+  }
+
   function commitWizardEvent() {
     if (!wizard) return;
+    const actionType = wizard.actionType;
+    const actionShort = (wizard.meta && wizard.meta.short) || actionType;
     const ev = {
       id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
       timestamp: Date.now(),
       period: matchState.currentPeriod || 'H1',
       clockRemaining: matchState.clockRemainingSeconds,
-      actionType: wizard.actionType,
+      actionType: actionType,
       playerId: wizard.playerId || null,
       zoneId: wizard.zoneId || null,
       assistPlayerId: wizard.assistPlayerId || null,
@@ -412,9 +454,19 @@
     };
     matchState.events.push(ev);
     wizard = null;
+
+    // Auto-switch possession when action definitely changes possession
+    const targetMode = AUTO_POSSESSION_SWITCH_MAP[actionType];
+    if (targetMode && matchState.possessionMode !== targetMode) {
+      matchState.possessionMode = targetMode;
+      justAutoSwitchedMode = targetMode;
+      showPossessionSwitchToast(targetMode, actionShort);
+    }
+
     saveState();
     renderWizardModal();
     renderApp();
+    justAutoSwitchedMode = null;
   }
 
   function renderWizardModal() {
@@ -914,7 +966,7 @@
 
   window.updateMatchSetupField = function(field, value) {
     if (field === 'periodDurationMinutes') {
-      const mins = Math.max(1, Math.min(60, parseInt(value, 10) || 20));
+      const mins = Math.max(1, Math.min(60, parseInt(value, 10) || 18));
       matchState.periodDurationSeconds = mins * 60;
       if (matchState.events.length === 0) {
         matchState.clockRemainingSeconds = mins * 60;
@@ -1375,15 +1427,19 @@
   }
 
   function renderScoringTab(computed, isOffence, poss) {
+    const offSwitchedCls = justAutoSwitchedMode === 'OFFENCE' ? ' poss-auto-switched' : '';
+    const defSwitchedCls = justAutoSwitchedMode === 'DEFENCE' ? ' poss-auto-switched' : '';
+    const padSwitchedCls = justAutoSwitchedMode ? ' pad-auto-switched' : '';
+
     // 1. Offence / Defence Toggle Bar with live Possession %
     const toggleHtml = `
       <div class="possession-toggle-container">
-        <button class="poss-toggle-btn poss-offence ${isOffence ? 'active' : ''}"
+        <button class="poss-toggle-btn poss-offence ${isOffence ? 'active' : ''}${offSwitchedCls}"
                 onclick="window.setPossessionMode('OFFENCE')">
           <div class="poss-title">🏀 OFFENCE</div>
           <div id="toggle-offence-sub" class="poss-sub">${poss.offencePct}% • ${window.formatClockMMSS(poss.offenceSeconds)}</div>
         </button>
-        <button class="poss-toggle-btn poss-defence ${!isOffence ? 'active' : ''}"
+        <button class="poss-toggle-btn poss-defence ${!isOffence ? 'active' : ''}${defSwitchedCls}"
                 onclick="window.setPossessionMode('DEFENCE')">
           <div class="poss-title">🛡️ DEFENCE</div>
           <div id="toggle-defence-sub" class="poss-sub">${poss.defencePct}% • ${window.formatClockMMSS(poss.defenceSeconds)}</div>
@@ -1395,7 +1451,7 @@
     let actionPadHtml = '';
     if (isOffence) {
       actionPadHtml = `
-        <div class="action-pad offence-pad">
+        <div class="action-pad offence-pad${padSwitchedCls}">
           <div class="pad-col">
             <button class="act-btn btn-make-2pt" onclick="window.startActionFlow('2PT_MADE')">
               <span class="act-big">+2</span>
@@ -1413,8 +1469,7 @@
               <button class="act-btn btn-ft-miss" onclick="window.startActionFlow('FT_MISS')">FT Miss</button>
             </div>
             <div class="minor-stat-grid">
-              <button class="act-btn btn-stat-white" onclick="window.startActionFlow('OREB')">OREB</button>
-              <button class="act-btn btn-stat-white" onclick="window.startActionFlow('AST')">AST</button>
+              <button class="act-btn btn-stat-white btn-stat-wide" onclick="window.startActionFlow('OREB')">OREB</button>
               <button class="act-btn btn-stat-white" onclick="window.startActionFlow('TO')">TO</button>
               <button class="act-btn btn-stat-white" onclick="window.startActionFlow('FOUL_OFF')">Foul</button>
             </div>
@@ -1434,7 +1489,7 @@
       `;
     } else {
       actionPadHtml = `
-        <div class="action-pad defence-pad">
+        <div class="action-pad defence-pad${padSwitchedCls}">
           <div class="defence-grid">
             <button class="act-btn btn-def-primary" onclick="window.startActionFlow('DREB')">
               <span class="act-big">DREB</span>
@@ -1779,7 +1834,7 @@
   function renderRosterSetupTab() {
     const startersCount = matchState.players.filter(p => p.isPlaying && p.isStarter).length;
     const playingCount = matchState.players.filter(p => p.isPlaying).length;
-    const periodMins = Math.round((matchState.periodDurationSeconds || 1200) / 60);
+    const periodMins = Math.round((matchState.periodDurationSeconds || 1080) / 60);
 
     const rosterRowsHtml = matchState.players.map(p => {
       const statusBadge = !p.isPlaying
@@ -1850,30 +1905,11 @@
                      onchange="window.updateMatchSetupField('periodDurationMinutes', this.value)" />
             </div>
           </div>
-          <div class="form-row-2col">
-            <div>
-              <label>Venue Type</label>
-              <select onchange="window.updateMatchSetupField('isHomeGame', this.value === 'true')">
-                <option value="false" ${!matchState.isHomeGame ? 'selected' : ''}>Away Game</option>
-                <option value="true" ${matchState.isHomeGame ? 'selected' : ''}>Home Game</option>
-              </select>
-            </div>
-            <div>
-              <label>Season Record (Optional for Recap)</label>
-              <input type="text" placeholder="e.g. 3-1" value="${window.escapeHtml(matchState.seasonRecord || '')}"
-                     onchange="window.updateMatchSetupField('seasonRecord', this.value)" />
-            </div>
-          </div>
           <div class="form-row">
             <label>Opponent Logo (Optional Image Upload)</label>
             <input type="file" accept="image/*" onchange="window.handleOpponentLogoUpload(this)" />
           </div>
           <div class="setup-utility-btns">
-            <button class="btn-secondary-sm" onclick="window.downloadMatchJSON()">💾 Backup Match JSON</button>
-            <label class="btn-secondary-sm file-btn-label">
-              📂 Load Match JSON
-              <input type="file" accept=".json" style="display:none" onchange="window.importMatchJSONFile(this)" />
-            </label>
             <button class="btn-danger-sm" onclick="window.resetNewMatch()">🔄 Start Fresh Match</button>
           </div>
         </div>

@@ -37,9 +37,9 @@ window.createInitialMatchState = function(teamKey = 'B11_DD2') {
     isHomeGame: false,
     seasonRecord: '',
     periodFormat: 'HALVES', // 'HALVES' (H1, H2)
-    periodDurationSeconds: 20 * 60, // 20:00 default
+    periodDurationSeconds: 18 * 60, // 18:00 default
     currentPeriod: 'H1',
-    clockRemainingSeconds: 20 * 60,
+    clockRemainingSeconds: 18 * 60,
     clockRunning: false,
     possessionMode: 'OFFENCE', // 'OFFENCE' | 'DEFENCE'
     possessionSeconds: {
@@ -156,7 +156,7 @@ window.computeMatchStats = function(state) {
   // Each item: { team: 'US' | 'OPP', period: 'H1'|'H2'|'OT', clockRemaining: number, elapsedRatio: number, scoreAfter: number, ptsDelta: number, playerId: string|null }
   const gameFlowEvents = [];
 
-  const periodDur = state.periodDurationSeconds || 1200;
+  const periodDur = state.periodDurationSeconds || 1080;
 
   for (let idx = 0; idx < state.events.length; idx++) {
     const ev = state.events[idx];
