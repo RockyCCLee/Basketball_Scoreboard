@@ -299,6 +299,9 @@ body {
 .app-main-content {
   padding: 10px 12px 24px 12px;
   flex: 1;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* Offence / Defence Toggle Bar (Frosted Glass) */
@@ -1322,30 +1325,33 @@ body {
 
 .team-selector-pills {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px;
   margin-bottom: 12px;
 }
 
 .team-select-btn {
-  padding: 11px 12px;
+  padding: 10px 8px;
   border-radius: 10px;
   border: 2px solid #cbd5e1;
   background: #f8fafc;
   color: #334155;
   font-weight: 800;
-  font-size: 14.5px;
+  font-size: 13.5px;
   cursor: pointer;
   text-align: center;
   transition: all 0.15s ease;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .team-select-btn small {
   display: block;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   opacity: 0.85;
   margin-top: 2px;
+  word-break: break-all;
 }
 
 .team-select-btn.active {
@@ -1526,16 +1532,28 @@ body {
 /* Roster & Setup Tab */
 .setup-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
 }
 
 .setup-card {
   background: var(--bg-card);
   color: var(--text-main);
   border-radius: 14px;
-  padding: 16px;
+  padding: 14px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.setup-card code {
+  word-break: break-all;
+  white-space: normal;
+  font-size: 11.5px;
 }
 
 .setup-card h3 {
@@ -1544,6 +1562,7 @@ body {
 
 .form-row {
   margin-bottom: 12px;
+  min-width: 0;
 }
 
 .form-row label,
@@ -1559,6 +1578,8 @@ body {
 .form-row-2col input,
 .form-row-2col select {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 9px 10px;
   border-radius: 8px;
   border: 1.5px solid #cbd5e1;
@@ -1568,9 +1589,13 @@ body {
 
 .form-row-2col {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 12px;
+}
+
+.form-row-2col > div {
+  min-width: 0;
 }
 
 .setup-utility-btns {
@@ -1591,10 +1616,12 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 9px 10px;
   border-radius: 10px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
+  min-width: 0;
 }
 
 .roster-setup-row.row-absent {
@@ -1604,35 +1631,46 @@ body {
 .rs-player-info {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
 }
 
 .rs-jersey {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 900;
   color: var(--navy-primary);
-  min-width: 36px;
+  min-width: 32px;
+  flex-shrink: 0;
 }
 
 .rs-names {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .rs-display {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rs-fullname {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rs-controls {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-shrink: 0;
 }
 
 .role-badge {
@@ -1721,11 +1759,13 @@ body {
 
 .fillin-inputs {
   display: grid;
-  grid-template-columns: 76px 1fr 1fr auto;
+  grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1fr) auto;
   gap: 6px;
 }
 
 .fillin-inputs input {
+  width: 100%;
+  min-width: 0;
   padding: 8px;
   border-radius: 8px;
   border: 1px solid #cbd5e1;
@@ -2260,6 +2300,14 @@ body {
     max-height: 145px;
   }
   .fillin-inputs {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .setup-card {
+    padding: 12px;
+  }
+  .setup-utility-btns button,
+  .setup-utility-btns .file-btn-label {
+    width: 100%;
+    text-align: center;
   }
 }
