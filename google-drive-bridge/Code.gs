@@ -1,7 +1,7 @@
 /**
  * Google Apps Script Bridge for Basketball Scoreboard
  *
- * Folder 1 (Private Team & Player Rosters): 1-GSovenRouWVnOw-L9kbSbrT061SLLT9
+ * Folder 1 (Private Team & Player Rosters): Set ROSTER_FOLDER_ID below
  *   -> Contains "teams_rosters.json" (loaded ONCE at Pre-Game Setup)
  *
  * Folder 2 (Saved Match Results & Box Scores): 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1
@@ -12,7 +12,7 @@
  *   https://script.google.com/macros/s/AKfycb.../exec
  */
 
-var ROSTER_FOLDER_ID = '1-GSovenRouWVnOw-L9kbSbrT061SLLT9';
+var ROSTER_FOLDER_ID = 'YOUR_PRIVATE_ROSTER_FOLDER_ID';
 var RESULTS_FOLDER_ID = '14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1';
 var SECRET_KEY = ''; // Optional: Set a secret key here (e.g. 'dunkers2026') and enter the same key in the app
 
@@ -51,7 +51,7 @@ function doPost(e) {
       return jsonResponse({ ok: false, error: 'Invalid Secret Key' });
     }
 
-    // CONNECTION #1: Pre-Game Setup — Read teams_rosters.json from 1-GSovenRouWVnOw-L9kbSbrT061SLLT9
+    // CONNECTION #1: Pre-Game Setup — Read teams_rosters.json from private roster folder
     if (payload.action === 'GET_ROSTERS') {
       var parsed = loadRosterFromFolder(payload.rosterFolderId || ROSTER_FOLDER_ID);
       return jsonResponse({

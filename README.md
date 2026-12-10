@@ -9,7 +9,7 @@ A fast, mobile-first basketball scoreboard and live stat tracker that produces s
 To keep the GitHub repository 100% public-safe, **no player names or rosters are stored in the repository code**:
 
 1. **Pre-Game Roster Fetch (Connects to Google Drive ONCE at Setup)**:
-   - Reads `teams_rosters.json` from private Google Drive folder [`1-GSovenRouWVnOw-L9kbSbrT061SLLT9`](https://drive.google.com/drive/u/0/folders/1-GSovenRouWVnOw-L9kbSbrT061SLLT9) when you select your team (`B11 Dunker 2` or `B15 Dunker 5`) and set up the match roster.
+   - Reads `teams_rosters.json` from your private Google Drive roster folder when you select your team (`B11 Dunker 2` or `B15 Dunker 5`) and set up the match roster.
 2. **Live Match Scoring (ZERO Google Connections — 100% Offline)**:
    - Once the roster is loaded, all live scoring, countdown clock, possession % tracking, shot zone selection, and play-by-play editing run completely offline in your browser (`localStorage`).
 3. **Post-Game Save (Connects to Google Drive ONCE After the Game)**:
@@ -22,8 +22,7 @@ To keep the GitHub repository 100% public-safe, **no player names or rosters are
 ### Method 1 (Recommended — Never Expires, No Google Cloud Billing Required): Google Apps Script Web App URL + Secret Key
 
 1. **Upload `teams_rosters.json` to Your Roster Folder**:
-   - Drag and drop your local `teams_rosters.json` file (which is excluded from Git via `.gitignore`) into your Google Drive folder:
-     [`https://drive.google.com/drive/u/0/folders/1-GSovenRouWVnOw-L9kbSbrT061SLLT9`](https://drive.google.com/drive/u/0/folders/1-GSovenRouWVnOw-L9kbSbrT061SLLT9)
+   - Drag and drop your local `teams_rosters.json` file (which is excluded from Git via `.gitignore`) into your private Google Drive roster folder and set `ROSTER_FOLDER_ID` in your deployed `Code.gs`.
 2. **Create Your Google Apps Script Key / Endpoint**:
    - Go to [`https://script.google.com`](https://script.google.com) and click **New project**.
    - Copy and paste the contents of [`google-drive-bridge/Code.gs`](./google-drive-bridge/Code.gs) into the editor.

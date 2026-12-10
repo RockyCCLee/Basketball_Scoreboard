@@ -1,5 +1,5 @@
 // Google Drive Integration for Basketball Scoreboard
-// - Connection #1 (Pre-Game Setup): Loads Teams & Player Rosters ONCE from folder 1-GSovenRouWVnOw-L9kbSbrT061SLLT9
+// - Connection #1 (Pre-Game Setup): Loads Teams & Player Rosters ONCE from your private Google Drive roster folder
 // - Live Scoring: ZERO Google connections (100% offline in browser memory / localStorage)
 // - Connection #2 (Post-Game Save): Saves match HTML & JSON ONCE to folder 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1
 //   inside a newly created subfolder with prefix "2026Summer_B11_DD2_" or "2026Summer_B15_DD5_" and suffix "_yyyymmddhhmmss"
@@ -80,7 +80,7 @@ window.cacheTeamsAndRostersLocally = function(rostersPayload) {
 
 /**
  * CONNECTION #1 (Pre-Game Setup — Called ONCE at the beginning):
- * Fetches teams_rosters.json from Google Drive folder 1-GSovenRouWVnOw-L9kbSbrT061SLLT9
+ * Fetches teams_rosters.json from your private Google Drive roster folder
  */
 window.fetchTeamsAndRostersFromGoogleDrive = async function(options = {}) {
   const settings = window.getDriveSettings();

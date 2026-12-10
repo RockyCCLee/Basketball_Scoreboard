@@ -24,9 +24,13 @@
   let clockInterval = null;
   let zoneAdvanceTimeout = null;
 
-  // Auto possession-switch visual feedback state
+  // Auto/manual possession-switch visual feedback & new PBP flash state
   let justAutoSwitchedMode = null; // 'OFFENCE' | 'DEFENCE' | null
   let possSwitchToastTimer = null;
+  let lastAddedEventId = null;
+
+  // Save destination & confirmation modal state
+  let saveModalTarget = null; // null (choose) | 'GDRIVE' | 'LOCAL'
 
   function loadSavedState() {
     try {
@@ -35,6 +39,8 @@
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.players) && Array.isArray(parsed.events)) {
           parsed.clockRunning = false; // Always start paused on page reload
+          // Always use the latest 3D team logo from config
+          parsed.teamLogo = window.DUNKERS_CONFIG.teamLogoBase64;
           if (!parsed.selectedTeamKey) {
             parsed.selectedTeamKey = 'B11_DD2';
             parsed.teamName = 'B11 Dunker 2';
@@ -261,9 +267,14 @@
   // OFFENCE / DEFENCE TOGGLE & OPPONENT QUICK SCORE
   // ============================================================================
   window.setPossessionMode = function(mode) {
-    matchState.possessionMode = mode === 'DEFENCE' ? 'DEFENCE' : 'OFFENCE';
-    saveState();
-    renderApp();
+    const nextMode = mode === 'DEFENCE' ? 'DEFENCE' : 'OFFENCE';
+    if (matchState.possessionMode !== nextMode) {
+      matchState.possessionMode = nextMode;
+      justAutoSwitchedMode = nextMode;
+      saveState();
+      renderApp();
+      justAutoSwitchedMode = null;
+    }
   };
 
   window.addOpponentQuickScore = function(ptsDelta) {
@@ -280,8 +291,10 @@
       onCourtIds: [...(matchState.onCourtIds || [])]
     };
     matchState.events.push(ev);
+    lastAddedEventId = ev.id;
     saveState();
     renderApp();
+    lastAddedEventId = null;
   };
 
   // ============================================================================
@@ -453,6 +466,7 @@
       onCourtIds: [...(matchState.onCourtIds || [])]
     };
     matchState.events.push(ev);
+    lastAddedEventId = ev.id;
     wizard = null;
 
     // Auto-switch possession when action definitely changes possession
@@ -467,6 +481,7 @@
     renderWizardModal();
     renderApp();
     justAutoSwitchedMode = null;
+    lastAddedEventId = null;
   }
 
   function renderWizardModal() {
@@ -1033,7 +1048,7 @@
       matchState.events = [];
     }
 
-    // If roster has not been loaded from Google Drive yet, fetch ONCE from folder 1-GSovenRouWVnOw-L9kbSbrT061SLLT9
+    // If roster has not been loaded from Google Drive yet, fetch ONCE from private Google Drive
     if (!profile.roster || profile.roster.length === 0) {
       try {
         await window.fetchTeamsAndRostersFromGoogleDrive();
@@ -1062,7 +1077,7 @@
         renderApp();
       }
       if (!silent) {
-        const srcLabel = res.source === 'LOCAL_FILE' ? 'Local teams_rosters.json' : 'Google Drive (1-GSovenRouWVnOw-L9kbSbrT061SLLT9)';
+        const srcLabel = res.source === 'LOCAL_FILE' ? 'Local teams_rosters.json' : 'Google Drive';
         alert(`✅ Loaded Teams & Players from ${srcLabel}!\nNo more Google connections needed during live scoring.`);
       }
     } catch (err) {
@@ -1242,6 +1257,95 @@
     }
   };
 
+  // ============================================================================
+  // SAVE DESTINATION & CONFIRMATION MODAL (Google Drive or Local -> Yes / No)
+  // ============================================================================
+  window.openSaveModal = function() {
+    saveModalTarget = null;
+    const modal = document.getElementById('save-choice-modal');
+    if (modal) {
+      modal.classList.remove('hidden');
+      renderSaveModal();
+    }
+  };
+
+  window.closeSaveModal = function() {
+    saveModalTarget = null;
+    const modal = document.getElementById('save-choice-modal');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.innerHTML = '';
+    }
+  };
+
+  window.chooseSaveTarget = function(target) {
+    saveModalTarget = target; // 'GDRIVE' | 'LOCAL'
+    renderSaveModal();
+  };
+
+  window.confirmSaveAction = async function() {
+    const target = saveModalTarget;
+    window.closeSaveModal();
+    if (target === 'GDRIVE') {
+      await window.triggerSaveToGoogleDrive();
+    } else if (target === 'LOCAL') {
+      window.downloadEasyStatsHTML();
+    }
+  };
+
+  function renderSaveModal() {
+    const modal = document.getElementById('save-choice-modal');
+    if (!modal) return;
+    const previewSubfolder = window.buildSubfolderName(matchState);
+    const localFilename = window.getExportHtmlFilename(matchState);
+
+    if (!saveModalTarget) {
+      modal.innerHTML = `
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>💾 Save Match Result</h3>
+            <button class="btn-close-x" onclick="window.closeSaveModal()">✕</button>
+          </div>
+          <p class="modal-hint" style="margin:0 0 8px 0;font-size:13.5px;color:#475569;">Where would you like to save the match report?</p>
+          <div class="save-choice-options">
+            <button class="btn-save-option opt-gdrive" onclick="window.chooseSaveTarget('GDRIVE')">
+              <strong>☁️ Save to Google Drive</strong>
+              <small>Creates folder: <code>${window.escapeHtml(previewSubfolder)}</code></small>
+            </button>
+            <button class="btn-save-option opt-local" onclick="window.chooseSaveTarget('LOCAL')">
+              <strong>⬇️ Save to Local Device</strong>
+              <small>Downloads: <code>${window.escapeHtml(localFilename)}</code></small>
+            </button>
+          </div>
+          <div class="modal-footer">
+            <button class="btn-secondary" style="width:100%" onclick="window.closeSaveModal()">Cancel</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const isDrive = saveModalTarget === 'GDRIVE';
+      modal.innerHTML = `
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3>Confirm Save</h3>
+            <button class="btn-close-x" onclick="window.closeSaveModal()">✕</button>
+          </div>
+          <div class="save-confirm-box">
+            <h4>${isDrive ? '☁️ Save to Google Drive?' : '⬇️ Save to Local Device?'}</h4>
+            <p>${isDrive
+              ? `This will create subfolder <strong>${window.escapeHtml(previewSubfolder)}</strong> and upload the HTML report &amp; match data.`
+              : `This will download <strong>${window.escapeHtml(localFilename)}</strong> to your device.`
+            }</p>
+          </div>
+          <div class="save-confirm-actions">
+            <button class="btn-confirm-no" onclick="window.openSaveModal()">No</button>
+            <button class="btn-confirm-yes" onclick="window.confirmSaveAction()">Yes</button>
+          </div>
+        </div>
+      `;
+    }
+  }
+
   window.openDriveSettingsModal = function() {
     const modal = document.getElementById('drive-settings-modal');
     if (!modal) return;
@@ -1256,19 +1360,15 @@
         </div>
         <div class="drive-settings-body">
           <div class="drive-folder-banner">
-            <div><strong>1. Private Roster Folder (Read Once at Start):</strong><br/>
-              <a href="${window.DUNKERS_CONFIG.rosterDriveFolderUrl}" target="_blank" rel="noopener">1-GSovenRouWVnOw-L9kbSbrT061SLLT9 ↗</a> (<code>teams_rosters.json</code>)
-            </div>
-            <div style="margin-top:8px;"><strong>2. Match Results Folder (Saved Once After Game):</strong><br/>
-              <a href="${window.DUNKERS_CONFIG.googleDriveFolderUrl}" target="_blank" rel="noopener">14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1 ↗</a>
-            </div>
+            <div><strong>1. Private Roster Folder:</strong> Configured inside your Google Apps Script (<code>teams_rosters.json</code>).</div>
+            <div style="margin-top:6px;"><strong>2. Match Results Folder:</strong> <a href="${window.DUNKERS_CONFIG.googleDriveFolderUrl}" target="_blank" rel="noopener">Open Results Folder ↗</a></div>
             <div class="drive-subfolder-preview">Subfolder created on save: <code>${previewSubfolder}</code></div>
           </div>
 
           <div class="form-group">
             <label>Recommended: Google Apps Script Web App URL</label>
             <input type="url" id="gdrive-script-url" placeholder="https://script.google.com/macros/s/.../exec" value="${window.escapeHtml(s.appsScriptUrl || '')}" />
-            <small>Deploy <code>google-drive-bridge/Code.gs</code> at <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> to both read <code>teams_rosters.json</code> and save match results with zero OAuth token expiration.</small>
+            <small>Deploy <code>google-drive-bridge/Code.gs</code> at <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> to read <code>teams_rosters.json</code> and save match results.</small>
           </div>
 
           <div class="form-group">
@@ -1277,7 +1377,7 @@
           </div>
 
           <div class="form-group">
-            <label>Alternative: Google Cloud API Key (for reading public/link-shared roster) or OAuth Token</label>
+            <label>Alternative: Google Cloud API Key or OAuth Token</label>
             <input type="password" id="gdrive-api-key" placeholder="AIzaSy... (Google API Key)" value="${window.escapeHtml(s.googleApiKey || '')}" style="margin-bottom:6px;" />
             <input type="password" id="gdrive-oauth-token" placeholder="ya29.a0... (OAuth 2.0 Bearer Token)" value="${window.escapeHtml(s.oauthAccessToken || '')}" />
           </div>
@@ -1349,7 +1449,7 @@
           </div>
 
           <div class="top-quick-export">
-            <button class="btn-top-save" onclick="window.triggerSaveToGoogleDrive()" title="Save to Google Drive (_yyyymmddhhmmss)">
+            <button class="btn-top-save" onclick="window.openSaveModal()" title="Save to Google Drive or Local">
               ☁️ Save
             </button>
           </div>
@@ -1545,12 +1645,13 @@
       </div>
     `;
 
-    // 4. Play-by-Play Feed with Undo, Edit Player/Zone, and Remove Action
+    // 4. Play-by-Play Feed with Undo, Edit Player/Zone, Remove Action & New Record Flash
     const recentEvents = [...matchState.events].reverse();
     const pbpRowsHtml = recentEvents.map(ev => {
       const hasMissing = ev.actionType !== 'OPP_SCORE' && (!ev.playerId || ((ev.actionType === '2PT_MADE' || ev.actionType === '3PT_MADE') && !ev.zoneId));
+      const flashCls = lastAddedEventId && ev.id === lastAddedEventId ? ' pbp-item-flash' : '';
       return `
-        <div class="pbp-item ${hasMissing ? 'pbp-needs-attention' : ''}">
+        <div class="pbp-item ${hasMissing ? 'pbp-needs-attention' : ''}${flashCls}">
           <div class="pbp-main" onclick="${ev.actionType !== 'OPP_SCORE' ? `window.openEditPlayModal('${ev.id}')` : ''}">
             <span class="pbp-time">${ev.period} ${window.formatClockMMSS(ev.clockRemaining)}</span>
             <span class="pbp-desc">${window.formatPlayEventDescription(ev)}</span>
@@ -1610,7 +1711,7 @@
       </div>
     `;
 
-    // Sub-tabs Navigation + Export Toolbar
+    // Sub-tabs Navigation
     const subNavHtml = `
       <div class="stats-subtabs-bar">
         <div class="stats-subtabs">
@@ -1622,17 +1723,6 @@
           </button>
           <button class="subtab-btn ${activeStatsSubTab === 'GAME_FLOW' ? 'active' : ''}" onclick="window.switchStatsSubTab('GAME_FLOW')">
             📈 Game Flow & Recap
-          </button>
-        </div>
-        <div class="export-actions-bar">
-          <button id="btn-save-gdrive" class="btn-gdrive-save" onclick="window.triggerSaveToGoogleDrive()">
-            ☁️ Save to Google Drive (_yyyymmddhhmmss)
-          </button>
-          <button class="btn-export-html" onclick="window.downloadEasyStatsHTML()">
-            ⬇️ Download Easy Stats HTML
-          </button>
-          <button class="btn-gdrive-cfg" onclick="window.openDriveSettingsModal()" title="Google Drive Settings">
-            ⚙️ Drive Setup
           </button>
         </div>
       </div>
@@ -1918,25 +2008,12 @@
           <div class="roster-card-header">
             <div>
               <h3>Select Match Roster &amp; Starting 5</h3>
-              <small>Loaded once from Google Drive (<code>1-GSovenRouWVnOw-L9kbSbrT061SLLT9</code>). Zero Google connection needed during live scoring.</small>
+              <small>Toggle who is playing today &amp; tap Starter/Bench badge (${startersCount}/5 Starters, ${playingCount} Active)</small>
             </div>
           </div>
 
-          <div class="setup-utility-btns" style="margin-top:8px;margin-bottom:10px;">
-            <button id="btn-sync-roster" class="btn-primary-sm" onclick="window.syncRostersFromGoogleDriveOnce(false)">
-              ☁️ Load Roster from Google Drive
-            </button>
-            <button class="btn-secondary-sm" onclick="window.openDriveSettingsModal()">
-              ⚙️ Setup Google Connection Key
-            </button>
-            <label class="btn-secondary-sm file-btn-label">
-              📂 Load teams_rosters.json
-              <input type="file" accept=".json" style="display:none" onchange="window.importRosterJSONFile(this)" />
-            </label>
-          </div>
-
           <div class="roster-setup-list">
-            ${rosterRowsHtml || '<div class="empty-note" style="padding:14px;text-align:center;color:#64748b;">No roster loaded yet. Tap <strong>"☁️ Load Roster from Google Drive"</strong> or <strong>"⚙️ Setup Google Connection Key"</strong> above.</div>'}
+            ${rosterRowsHtml || '<div class="empty-note" style="padding:14px;text-align:center;color:#64748b;">No roster loaded yet. Connect Google Drive in the section below to load your team roster.</div>'}
           </div>
 
           <div class="fillin-box">
@@ -1952,6 +2029,25 @@
           <button class="btn-start-match" onclick="window.switchTab('SCORING')">
             🏀 Go to Live Scoring (${playingCount} Players Active) →
           </button>
+        </div>
+
+        <div class="setup-card">
+          <h3>☁️ Google Drive Connection</h3>
+          <p style="margin:0 0 10px 0;font-size:13px;color:#475569;">
+            Team rosters are loaded once from your private Google Drive at pre-game setup. Zero Google connection is needed during live scoring.
+          </p>
+          <div class="setup-utility-btns" style="margin-top:0;">
+            <button id="btn-sync-roster" class="btn-primary-sm" onclick="window.syncRostersFromGoogleDriveOnce(false)">
+              ☁️ Load Roster from Google Drive
+            </button>
+            <button class="btn-secondary-sm" onclick="window.openDriveSettingsModal()">
+              ⚙️ Setup Google Connection Key
+            </button>
+            <label class="btn-secondary-sm file-btn-label">
+              📂 Load teams_rosters.json
+              <input type="file" accept=".json" style="display:none" onchange="window.importRosterJSONFile(this)" />
+            </label>
+          </div>
         </div>
       </div>
     `;
