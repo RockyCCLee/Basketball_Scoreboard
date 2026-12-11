@@ -169,13 +169,13 @@ window.buildZoneSelectorSVG = function(shotType, selectedZoneId) {
 
     if (zone.verticalText) {
       const rot = zone.id === '3PT_CORNER_L' ? -90 : 90;
-      const lockSuffix = !isAllowed ? ' 🔒' : (isSelected ? ' ✓' : '');
+      const suffix = isSelected ? ' •' : '';
       zonesHtml += `
         <text x="${zone.labelX}" y="${zone.labelY}" fill="${textColor}" font-size="12.5" font-weight="${fontWeight}"
               text-anchor="middle" dominant-baseline="middle"
               transform="rotate(${rot} ${zone.labelX} ${zone.labelY})"
               style="pointer-events:none; user-select:none;">
-          ${zone.shortLabel}${lockSuffix}
+          ${zone.shortLabel}${suffix}
         </text>
       `;
     } else {
@@ -198,14 +198,17 @@ window.buildZoneSelectorSVG = function(shotType, selectedZoneId) {
       }
 
       if (!isAllowed) {
+        const ly = zone.labelY + (line2 ? 20 : 12);
         zonesHtml += `
-          <text x="${zone.labelX}" y="${zone.labelY + (line2 ? 28 : 20)}" fill="#64748b" font-size="13"
-                text-anchor="middle" style="pointer-events:none; user-select:none;">🔒</text>
+          <g transform="translate(${zone.labelX - 7}, ${ly})" fill="none" stroke="#64748b" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;">
+            <rect x="2" y="6.5" width="10" height="7" rx="1.5" />
+            <path d="M4.2 6.5V4.4a2.8 2.8 0 0 1 5.6 0v2.1" />
+          </g>
         `;
       } else if (isSelected) {
         zonesHtml += `
-          <text x="${zone.labelX}" y="${zone.labelY + (line2 ? 29 : 21)}" fill="#ffd166" font-size="13" font-weight="800"
-                text-anchor="middle" style="pointer-events:none; user-select:none;">✓ SELECTED</text>
+          <text x="${zone.labelX}" y="${zone.labelY + (line2 ? 29 : 21)}" fill="#ffd166" font-size="12.5" font-weight="800"
+                text-anchor="middle" style="pointer-events:none; user-select:none;">SELECTED</text>
         `;
       }
     }

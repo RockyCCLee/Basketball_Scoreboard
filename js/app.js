@@ -168,9 +168,9 @@
     }
     const meta = ACTION_META[ev.actionType] || { label: ev.actionType };
     const p = ev.playerId ? window.getPlayerById(ev.playerId) : null;
-    const pText = p ? p.displayName : '⚠️ [Unassigned Player]';
+    const pText = p ? p.displayName : `${window.icon('alert')}[Unassigned Player]`;
     const zone = ev.zoneId ? window.getZoneById(ev.zoneId) : null;
-    const zoneText = zone ? ` • 📍 ${zone.shortLabel}` : (meta.hasZone ? ' • 📍 [No Zone]' : '');
+    const zoneText = zone ? ` • ${window.icon('pin')}${zone.shortLabel}` : (meta.hasZone ? ` • ${window.icon('pin')}[No Zone]` : '');
     let assistText = '';
     if (ev.assistPlayerId) {
       const ap = window.getPlayerById(ev.assistPlayerId);
@@ -258,7 +258,7 @@
       </div>
       <div class="clock-modal-actions">
         <button class="btn-secondary" onclick="window.adjustClockBySeconds(${(matchState.periodDurationSeconds || 1080) - matchState.clockRemainingSeconds})">Reset to ${window.formatClockMMSS(matchState.periodDurationSeconds || 1080)}</button>
-        <button class="btn-success" onclick="window.closeClockAdjustModal(); window.toggleClockRunning();">▶ Resume Clock</button>
+        <button class="btn-success" onclick="window.closeClockAdjustModal(); window.toggleClockRunning();">${window.icon('play')}Resume Clock</button>
       </div>
     `;
   }
@@ -440,10 +440,10 @@
     void toast.offsetWidth;
     if (newMode === 'DEFENCE') {
       toast.classList.add('to-defence');
-      toast.innerHTML = `🔄 ${actionLabel} → Switched to 🛡️ DEFENCE`;
+      toast.innerHTML = `${window.icon('swap')}${actionLabel} → Switched to ${window.icon('shield')}DEFENCE`;
     } else {
       toast.classList.add('to-offence');
-      toast.innerHTML = `🔄 ${actionLabel} → Switched to 🏀 OFFENCE`;
+      toast.innerHTML = `${window.icon('swap')}${actionLabel} → Switched to ${window.icon('basketball')}OFFENCE`;
     }
     possSwitchToastTimer = setTimeout(() => {
       toast.classList.add('hidden');
@@ -549,7 +549,9 @@
       const shooter = wizard.playerId ? window.getPlayerById(wizard.playerId) : null;
       const shooterLabel = shooter ? shooter.displayName : 'Unassigned Player';
       const is3Pt = wizard.meta.shotType === 3;
-      const modeTitle = is3Pt ? '3PT Mode: Only 3-Point zones are active (2PT zones locked 🔒)' : '2PT Mode: Only 2-Point zones are active (3PT zones locked 🔒)';
+      const modeTitle = is3Pt
+        ? `3PT Mode: Only 3-Point zones are active (2PT zones locked ${window.icon('lock', 'icon-only')})`
+        : `2PT Mode: Only 2-Point zones are active (3PT zones locked ${window.icon('lock', 'icon-only')})`;
       const selectedZone = wizard.zoneId ? window.getZoneById(wizard.zoneId) : null;
 
       bodyHtml = `
@@ -562,7 +564,7 @@
         </div>
         <div class="zone-selection-status-bar">
           ${selectedZone
-            ? `<div class="zone-selected-pill">✓ Selected: <strong>${selectedZone.name}</strong></div>
+            ? `<div class="zone-selected-pill">${window.icon('check')}Selected: <strong>${selectedZone.name}</strong></div>
                <button class="btn-confirm-zone" onclick="window.wizardConfirmZoneNow()">Continue →</button>`
             : `<div class="zone-unselected-hint">Tap an active ${is3Pt ? '3-Point' : '2-Point'} zone on the court above</div>`
           }
@@ -599,7 +601,7 @@
           <p>${shooterLabel} scored ${wizard.meta.short} ${zoneBadge}</p>
         </div>
         <button class="btn-no-assist" onclick="window.wizardSelectAssist(null)">
-          🚫 No One / Unassisted
+          ${window.icon('ban')}No One / Unassisted
         </button>
         <div class="wizard-section-label">Teammates On the Court</div>
         <div class="player-select-grid">${onCourtAssistCards}</div>
@@ -670,7 +672,7 @@
             <span class="sub-mins">(${mins} min played)</span>
           </div>
           <button class="btn-sub-toggle ${isOn ? 'on' : 'off'}">
-            ${isOn ? '✓ ON COURT' : '+ SUB IN'}
+            ${isOn ? `${window.icon('check')}ON COURT` : '+ SUB IN'}
           </button>
         </div>
       `;
@@ -680,7 +682,7 @@
       <div class="modal-card">
         <div class="modal-header">
           <h3>Substitutions — On the Court (${matchState.onCourtIds.length}/5)</h3>
-          <button class="btn-close-x" onclick="window.closeSubModal()">✕</button>
+          <button class="btn-close-x" onclick="window.closeSubModal()" aria-label="Close">${window.icon('close', 'icon-only')}</button>
         </div>
         <p class="modal-hint">Tap an On-Court player to sub them out, then tap a Bench player to sub them in.</p>
         <div class="sub-list">${rowsHtml}</div>
@@ -809,7 +811,7 @@
       const isSelected = editDraft.playerId === p.id;
       return `
         <button class="chip-select ${isSelected ? 'chip-selected' : ''}" onclick="window.editDraftSelectPlayer('${p.id}')">
-          ${isSelected ? '✓ ' : ''}${p.displayName}
+          ${isSelected ? window.icon('check') : ''}${p.displayName}
         </button>
       `;
     }).join('');
@@ -821,7 +823,7 @@
         <div class="edit-section">
           <div class="edit-section-header">
             <label>Shot Zone (${meta.shotType}PT Areas Only)</label>
-            ${selZone ? `<span class="zone-selected-inline">✓ ${selZone.name}</span>` : `<span class="zone-unassigned-inline">No zone selected</span>`}
+            ${selZone ? `<span class="zone-selected-inline">${window.icon('check')}${selZone.name}</span>` : `<span class="zone-unassigned-inline">No zone selected</span>`}
           </div>
           <div class="court-zone-picker-container edit-court-container">
             ${window.buildZoneSelectorSVG(meta.shotType, editDraft.zoneId)}
@@ -838,7 +840,7 @@
           const isSel = editDraft.assistPlayerId === p.id;
           return `
             <button class="chip-select ${isSel ? 'chip-selected' : ''}" onclick="window.editDraftSelectAssist('${p.id}')">
-              ${isSel ? '✓ ' : ''}${p.displayName}
+              ${isSel ? window.icon('check') : ''}${p.displayName}
             </button>
           `;
         }).join('');
@@ -848,7 +850,7 @@
           <label>Assist By</label>
           <div class="chip-grid">
             <button class="chip-select ${!editDraft.assistPlayerId ? 'chip-selected' : ''}" onclick="window.editDraftSelectAssist(null)">
-              ${!editDraft.assistPlayerId ? '✓ ' : ''}No One
+              ${!editDraft.assistPlayerId ? window.icon('check') : ''}No One
             </button>
             ${assistBtns}
           </div>
@@ -860,7 +862,7 @@
       <div class="modal-card edit-play-modal-card">
         <div class="modal-header">
           <h3>Edit Play — ${meta.label} (${ev.period} ${window.formatClockMMSS(ev.clockRemaining)})</h3>
-          <button class="btn-close-x" onclick="window.closeEditPlayModal()">✕</button>
+          <button class="btn-close-x" onclick="window.closeEditPlayModal()" aria-label="Close">${window.icon('close', 'icon-only')}</button>
         </div>
         <div class="edit-play-body">
           <div class="edit-section">
@@ -871,10 +873,10 @@
           ${assistSectionHtml}
         </div>
         <div class="edit-play-footer">
-          <button class="btn-danger-outline" onclick="window.removePlayEventById('${ev.id}')">🗑️ Remove Action</button>
+          <button class="btn-danger-outline" onclick="window.removePlayEventById('${ev.id}')">${window.icon('trash')}Remove Action</button>
           <div class="edit-footer-right">
             <button class="btn-secondary" onclick="window.closeEditPlayModal()">Cancel</button>
-            <button class="btn-success" onclick="window.saveEditedPlayEvent()">✓ Save Changes</button>
+            <button class="btn-success" onclick="window.saveEditedPlayEvent()">${window.icon('check')}Save Changes</button>
           </div>
         </div>
       </div>
@@ -1096,7 +1098,7 @@
     try {
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '⏳ Loading Roster from Google Drive...';
+        btn.innerHTML = `${window.icon('refresh')}Loading Roster from Google Drive...`;
       }
       const res = await window.fetchTeamsAndRostersFromGoogleDrive();
       const currentTeamKey = matchState.selectedTeamKey || 'B11_DD2';
@@ -1108,7 +1110,7 @@
       }
       if (!silent) {
         const srcLabel = res.source === 'LOCAL_FILE' ? 'Local teams_rosters.json' : 'Google Drive';
-        alert(`✅ Loaded Teams & Players from ${srcLabel}!\nNo more Google connections needed during live scoring.`);
+        alert(`Loaded Teams & Players from ${srcLabel}!\nNo more Google connections needed during live scoring.`);
       }
     } catch (err) {
       if (!silent) {
@@ -1121,7 +1123,7 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = origText || '☁️ Load Roster from Google Drive';
+        btn.innerHTML = origText || `${window.icon('cloud')}Load Roster from Google Drive`;
       }
     }
   };
@@ -1136,7 +1138,7 @@
         window.cacheTeamsAndRostersLocally(payload);
         const currentTeamKey = matchState.selectedTeamKey || payload.defaultTeamKey || 'B11_DD2';
         applyTeamRosterToState(currentTeamKey);
-        alert('✅ Loaded teams_rosters.json and cached locally!');
+        alert('Loaded teams_rosters.json and cached locally!');
       } catch (err) {
         alert('Invalid teams_rosters.json file: ' + err.message);
       }
@@ -1279,11 +1281,11 @@
     try {
       if (btn) {
         btn.disabled = true;
-        btn.textContent = '⏳ Creating _yyyymmddhhmmss Folder & Saving...';
+        btn.innerHTML = `${window.icon('refresh')}Creating _yyyymmddhhmmss Folder & Saving...`;
       }
       const htmlStr = buildFullExportHTMLString();
       const res = await window.saveMatchToGoogleDrive(matchState, htmlStr);
-      alert(`✅ Saved to Google Drive!\n\nCreated Subfolder:\n${res.subfolderName}\n\nParent Folder: 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1`);
+      alert(`Saved to Google Drive!\n\nCreated Subfolder:\n${res.subfolderName}\n\nParent Folder: 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1`);
     } catch (err) {
       if (err && err.message === 'NEEDS_CONFIG') {
         window.openDriveSettingsModal();
@@ -1293,7 +1295,7 @@
     } finally {
       if (btn) {
         btn.disabled = false;
-        btn.textContent = origText || '☁️ Save to Google Drive (_yyyymmddhhmmss)';
+        btn.innerHTML = origText || `${window.icon('cloud')}Save to Google Drive (_yyyymmddhhmmss)`;
       }
     }
   };
@@ -1344,17 +1346,17 @@
       modal.innerHTML = `
         <div class="modal-card">
           <div class="modal-header">
-            <h3>💾 Save Match Result</h3>
-            <button class="btn-close-x" onclick="window.closeSaveModal()">✕</button>
+            <h3>${window.icon('save')}Save Match Result</h3>
+            <button class="btn-close-x" onclick="window.closeSaveModal()" aria-label="Close">${window.icon('close', 'icon-only')}</button>
           </div>
           <p class="modal-hint" style="margin:0 0 8px 0;font-size:13.5px;color:#475569;">Where would you like to save the match report?</p>
           <div class="save-choice-options">
             <button class="btn-save-option opt-gdrive" onclick="window.chooseSaveTarget('GDRIVE')">
-              <strong>☁️ Save to Google Drive</strong>
+              <strong>${window.icon('cloud')}Save to Google Drive</strong>
               <small>Creates folder: <code>${window.escapeHtml(previewSubfolder)}</code></small>
             </button>
             <button class="btn-save-option opt-local" onclick="window.chooseSaveTarget('LOCAL')">
-              <strong>⬇️ Save to Local Device</strong>
+              <strong>${window.icon('download')}Save to Local Device</strong>
               <small>Downloads: <code>${window.escapeHtml(localFilename)}</code></small>
             </button>
           </div>
@@ -1369,10 +1371,10 @@
         <div class="modal-card">
           <div class="modal-header">
             <h3>Confirm Save</h3>
-            <button class="btn-close-x" onclick="window.closeSaveModal()">✕</button>
+            <button class="btn-close-x" onclick="window.closeSaveModal()" aria-label="Close">${window.icon('close', 'icon-only')}</button>
           </div>
           <div class="save-confirm-box">
-            <h4>${isDrive ? '☁️ Save to Google Drive?' : '⬇️ Save to Local Device?'}</h4>
+            <h4>${isDrive ? `${window.icon('cloud')}Save to Google Drive?` : `${window.icon('download')}Save to Local Device?`}</h4>
             <p>${isDrive
               ? `This will create subfolder <strong>${window.escapeHtml(previewSubfolder)}</strong> and upload the HTML report &amp; match data.`
               : `This will download <strong>${window.escapeHtml(localFilename)}</strong> to your device.`
@@ -1396,8 +1398,8 @@
     modal.innerHTML = `
       <div class="modal-card">
         <div class="modal-header">
-          <h3>☁️ Google Drive Connection Setup</h3>
-          <button class="btn-close-x" onclick="window.closeDriveSettingsModal()">✕</button>
+          <h3>${window.icon('cloud')}Google Drive Connection Setup</h3>
+          <button class="btn-close-x" onclick="window.closeDriveSettingsModal()" aria-label="Close">${window.icon('close', 'icon-only')}</button>
         </div>
         <div class="drive-settings-body">
           <div class="drive-folder-banner">
@@ -1482,23 +1484,23 @@
             </div>
             <button class="btn-clock-toggle ${matchState.clockRunning ? 'running' : 'paused'}"
                     onclick="window.toggleClockRunning()">
-              ${matchState.clockRunning ? '⏸ Pause' : '▶ Start'}
+              ${matchState.clockRunning ? `${window.icon('pause')}Pause` : `${window.icon('play')}Start`}
             </button>
             <button class="btn-clock-adjust" onclick="window.openClockAdjustModal()" title="Adjust Clock (+/-)">
-              ⚙️ +/-
+              ${window.icon('sliders')}+/-
             </button>
           </div>
 
           <div class="top-quick-export">
             <button class="btn-top-save" onclick="window.openSaveModal()" title="Save to Google Drive or Local">
-              ☁️ Save
+              ${window.icon('cloud')}Save
             </button>
           </div>
         </div>
 
         ${matchState.clockRemainingSeconds === 0 ? `
           <div class="post-buzzer-banner">
-            ⏰ Clock at 00:00 (${matchState.currentPeriod}) — Scoring & play input remains active! Switch period when ready.
+            ${window.icon('clock')}Clock at 00:00 (${matchState.currentPeriod}) — Scoring &amp; play input remains active! Switch period when ready.
           </div>
         ` : ''}
 
@@ -1534,13 +1536,13 @@
 
         <nav class="main-tabs-nav">
           <button class="tab-btn ${activeTab === 'SCORING' ? 'active' : ''}" onclick="window.switchTab('SCORING')">
-            🏀 Scoring
+            ${window.icon('basketball')}Scoring
           </button>
           <button class="tab-btn ${activeTab === 'STATS' ? 'active' : ''}" onclick="window.switchTab('STATS')">
-            📊 Stats & Export
+            ${window.icon('stats')}Stats &amp; Export
           </button>
           <button class="tab-btn ${activeTab === 'ROSTER' ? 'active' : ''}" onclick="window.switchTab('ROSTER')">
-            👥 Roster & Setup
+            ${window.icon('roster')}Roster &amp; Setup
           </button>
         </nav>
       </header>
@@ -1577,12 +1579,12 @@
       <div class="possession-toggle-container">
         <button class="poss-toggle-btn poss-offence ${isOffence ? 'active' : ''}${offSwitchedCls}"
                 onclick="window.setPossessionMode('OFFENCE')">
-          <div class="poss-title">🏀 OFFENCE</div>
+          <div class="poss-title">${window.icon('basketball')}OFFENCE</div>
           <div id="toggle-offence-sub" class="poss-sub">${poss.offencePct}% • ${window.formatClockMMSS(poss.offenceSeconds)}</div>
         </button>
         <button class="poss-toggle-btn poss-defence ${!isOffence ? 'active' : ''}${defSwitchedCls}"
                 onclick="window.setPossessionMode('DEFENCE')">
-          <div class="poss-title">🛡️ DEFENCE</div>
+          <div class="poss-title">${window.icon('shield')}DEFENCE</div>
           <div id="toggle-defence-sub" class="poss-sub">${poss.defencePct}% • ${window.formatClockMMSS(poss.defenceSeconds)}</div>
         </button>
       </div>
@@ -1680,7 +1682,7 @@
             ${onCourtChipsHtml || '<span class="empty-note">Tap SUB to put 5 players on the court</span>'}
           </div>
           <button class="btn-sub-circle" onclick="window.openSubModal()" title="Substitutions">
-            ⇄<span>SUB</span>
+            ${window.icon('swap', 'icon-only')}<span>SUB</span>
           </button>
         </div>
       </div>
@@ -1699,9 +1701,9 @@
           </div>
           <div class="pbp-actions">
             ${ev.actionType !== 'OPP_SCORE' ? `
-              <button class="btn-pbp-edit" onclick="window.openEditPlayModal('${ev.id}')" title="Modify Player or Zone">✎ Edit</button>
+              <button class="btn-pbp-edit" onclick="window.openEditPlayModal('${ev.id}')" title="Modify Player or Zone">${window.icon('edit')}Edit</button>
             ` : ''}
-            <button class="btn-pbp-del" onclick="window.removePlayEventById('${ev.id}')" title="Remove Action">🗑️</button>
+            <button class="btn-pbp-del" onclick="window.removePlayEventById('${ev.id}')" title="Remove Action" aria-label="Remove Action">${window.icon('trash', 'icon-only')}</button>
           </div>
         </div>
       `;
@@ -1715,7 +1717,7 @@
             <small>Tap any play to modify the player/zone or remove it</small>
           </div>
           <button class="btn-undo" onclick="window.undoLastAction()" ${matchState.events.length === 0 ? 'disabled' : ''}>
-            ↩ Undo Last
+            ${window.icon('undo')}Undo Last
           </button>
         </div>
         <div class="pbp-list">
@@ -1746,8 +1748,8 @@
           <div class="sp-bar-fill" style="width: ${poss.offencePct}%"></div>
         </div>
         <div class="sp-times-row">
-          <span>🏀 Offence Time: <strong>${window.formatClockMMSS(poss.offenceSeconds)}</strong> (${poss.offencePct}%)</span>
-          <span>🛡️ Defence Time: <strong>${window.formatClockMMSS(poss.defenceSeconds)}</strong> (${poss.defencePct}%)</span>
+          <span>${window.icon('basketball')}Offence Time: <strong>${window.formatClockMMSS(poss.offenceSeconds)}</strong> (${poss.offencePct}%)</span>
+          <span>${window.icon('shield')}Defence Time: <strong>${window.formatClockMMSS(poss.defenceSeconds)}</strong> (${poss.defencePct}%)</span>
         </div>
       </div>
     `;
@@ -1757,13 +1759,13 @@
       <div class="stats-subtabs-bar">
         <div class="stats-subtabs">
           <button class="subtab-btn ${activeStatsSubTab === 'BOX_SCORE' ? 'active' : ''}" onclick="window.switchStatsSubTab('BOX_SCORE')">
-            📋 Box Score
+            ${window.icon('boxscore')}Box Score
           </button>
           <button class="subtab-btn ${activeStatsSubTab === 'SHOT_CHART' ? 'active' : ''}" onclick="window.switchStatsSubTab('SHOT_CHART')">
-            🎯 Shot Chart (Hot/Cold)
+            ${window.icon('shotchart')}Shot Chart
           </button>
           <button class="subtab-btn ${activeStatsSubTab === 'GAME_FLOW' ? 'active' : ''}" onclick="window.switchStatsSubTab('GAME_FLOW')">
-            📈 Game Flow & Recap
+            ${window.icon('gameflow')}Game Flow
           </button>
         </div>
       </div>
@@ -1784,7 +1786,7 @@
         return `
           <tr class="${isDnp ? 'dnp-row' : ''}">
             <td class="col-blue"><strong>${window.escapeHtml(p.displayName)}</strong> ${isDnp ? '<span class="badge-dnp">DNP</span>' : ''}</td>
-            <td class="editable-min" onclick="window.promptEditPlayerMin('${p.id}')" title="Tap to edit minutes">${minDisp} ✎</td>
+            <td class="editable-min" onclick="window.promptEditPlayerMin('${p.id}')" title="Tap to edit minutes">${minDisp} ${window.icon('edit', 'icon-only')}</td>
             <td class="col-blue">${r.fgMade}</td>
             <td class="col-blue">${r.fgAtt}</td>
             <td>${fgPct}</td>
@@ -1952,7 +1954,7 @@
 
           <div class="recap-editor-header">
             <h3>Offline Game Recap (Included in HTML Export)</h3>
-            <button class="btn-secondary-sm" onclick="window.regenerateRecapFromStats()">🔄 Regenerate from Stats</button>
+            <button class="btn-secondary-sm" onclick="window.regenerateRecapFromStats()">${window.icon('refresh')}Regenerate from Stats</button>
           </div>
           <textarea class="recap-textarea" rows="8" oninput="window.handleRecapTextareaInput(this)">${window.escapeHtml(recapVal)}</textarea>
         </div>
@@ -1971,7 +1973,7 @@
       const statusBadge = !p.isPlaying
         ? `<span class="role-badge badge-absent">DNP / Absent</span>`
         : (p.isStarter
-            ? `<button class="role-badge badge-starter" onclick="window.togglePlayerStarter('${p.id}')" title="Tap to switch to Bench">Starter ✓</button>`
+            ? `<button class="role-badge badge-starter" onclick="window.togglePlayerStarter('${p.id}')" title="Tap to switch to Bench">Starter ${window.icon('check', 'icon-only')}</button>`
             : `<button class="role-badge badge-bench" onclick="window.togglePlayerStarter('${p.id}')" title="Tap to make Starter">Bench</button>`);
 
       return `
@@ -1990,7 +1992,7 @@
               <input type="checkbox" ${p.isPlaying ? 'checked' : ''} onchange="window.togglePlayerPlaying('${p.id}')" />
               <span class="switch-slider"></span>
             </label>
-            ${!p.isCore ? `<button class="btn-remove-fillin" onclick="window.removeFillInPlayer('${p.id}')" title="Remove Fill-In">✕</button>` : ''}
+            ${!p.isCore ? `<button class="btn-remove-fillin" onclick="window.removeFillInPlayer('${p.id}')" title="Remove Fill-In" aria-label="Remove Fill-In">${window.icon('close', 'icon-only')}</button>` : ''}
           </div>
         </div>
       `;
@@ -2049,7 +2051,7 @@
             <input type="file" accept="image/*" onchange="window.handleOpponentLogoUpload(this)" />
           </div>
           <div class="setup-utility-btns">
-            <button class="btn-danger-sm" onclick="window.resetNewMatch()">🔄 Start Fresh Match</button>
+            <button class="btn-danger-sm" onclick="window.resetNewMatch()">${window.icon('refresh')}Reset all setting.  Start Fresh Match</button>
           </div>
         </div>
 
@@ -2078,24 +2080,24 @@
           </div>
 
           <button class="btn-start-match" onclick="window.switchTab('SCORING')">
-            🏀 Go to Live Scoring (${playingCount} Players Active) →
+            ${window.icon('basketball')}Go to Live Scoring (${playingCount} Players Active) →
           </button>
         </div>
 
         <div class="setup-card">
-          <h3>☁️ Google Drive Connection</h3>
+          <h3>${window.icon('cloud')}Google Drive Connection</h3>
           <p style="margin:0 0 10px 0;font-size:13px;color:#475569;">
             Team rosters are loaded once from your private Google Drive at pre-game setup. Zero Google connection is needed during live scoring.
           </p>
           <div class="setup-utility-btns" style="margin-top:0;">
             <button id="btn-sync-roster" class="btn-primary-sm" onclick="window.syncRostersFromGoogleDriveOnce(false)">
-              ☁️ Load Roster from Google Drive
+              ${window.icon('cloud')}Load Roster from Google Drive
             </button>
             <button class="btn-secondary-sm" onclick="window.openDriveSettingsModal()">
-              ⚙️ Setup Google Connection Key
+              ${window.icon('sliders')}Setup Google Connection Key
             </button>
             <label class="btn-secondary-sm file-btn-label">
-              📂 Load teams_rosters.json
+              ${window.icon('folder')}Load teams_rosters.json
               <input type="file" accept=".json" style="display:none" onchange="window.importRosterJSONFile(this)" />
             </label>
           </div>
