@@ -16,7 +16,17 @@ window.getTimestampYYYYMMDDHHMMSS = function(d = new Date()) {
 
 window.buildSubfolderName = function(state, timestampStr) {
   const ts = timestampStr || window.getTimestampYYYYMMDDHHMMSS();
-  const prefix = state.folderPrefix || (state.selectedTeamKey === 'B15_DD5' ? '2026Summer_B15_DD5_' : '2026Summer_B11_DD2_');
+  let prefix = state.folderPrefix;
+  if (!prefix) {
+    if (state.selectedTeamKey === 'CUSTOM') {
+      const cleanName = (state.teamName || 'Custom Team').replace(/[/\\?%*:|"<>]/g, '-').trim();
+      prefix = `${cleanName}_`;
+    } else if (state.selectedTeamKey === 'B15_DD5') {
+      prefix = '2026Summer_B15_DD5_';
+    } else {
+      prefix = '2026Summer_B11_DD2_';
+    }
+  }
   const opp = (state.opponentName || 'Opponent').replace(/[/\\?%*:|"<>]/g, '-').trim();
   return `${prefix}${opp}_${ts}`;
 };

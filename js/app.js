@@ -1033,6 +1033,27 @@
   }
 
   window.selectTeamProfile = async function(teamKey) {
+    if (teamKey === 'CUSTOM') {
+      if (matchState.selectedTeamKey === 'CUSTOM') return;
+      if (matchState.events.length > 0) {
+        if (!confirm('Switch to a Custom Team? This will clear the current match plays and roster.')) {
+          return;
+        }
+        matchState.events = [];
+      }
+      matchState.selectedTeamKey = 'CUSTOM';
+      matchState.teamName = 'Custom Team';
+      matchState.folderPrefix = 'Custom Team_';
+      matchState.players = [];
+      matchState.onCourtIds = [];
+      shotChartPlayerFilter = 'ALL';
+      saveState();
+      renderApp();
+      const input = document.getElementById('custom-team-name-input');
+      if (input) input.focus();
+      return;
+    }
+
     const teams = window.DUNKERS_TEAMS || {};
     let profile = teams[teamKey];
     if (!profile) return;
@@ -1058,6 +1079,15 @@
     }
 
     applyTeamRosterToState(teamKey);
+  };
+
+  window.updateCustomTeamName = function(value) {
+    const cleanName = (value || '').trim() || 'Custom Team';
+    const safePrefix = cleanName.replace(/[/\\?%*:|"<>]/g, '-').trim();
+    matchState.teamName = cleanName;
+    matchState.folderPrefix = `${safePrefix}_`;
+    saveState();
+    renderApp();
   };
 
   window.syncRostersFromGoogleDriveOnce = async function(silent = false) {
@@ -1119,7 +1149,18 @@
       return;
     }
     const currentTeamKey = matchState.selectedTeamKey || 'B11_DD2';
-    matchState = window.createInitialMatchState(currentTeamKey);
+    if (currentTeamKey === 'CUSTOM') {
+      const prevName = matchState.teamName || 'Custom Team';
+      const prevPrefix = matchState.folderPrefix || `${prevName.replace(/[/\\?%*:|"<>]/g, '-').trim()}_`;
+      matchState = window.createInitialMatchState('B11_DD2');
+      matchState.selectedTeamKey = 'CUSTOM';
+      matchState.teamName = prevName;
+      matchState.folderPrefix = prevPrefix;
+      matchState.players = [];
+      matchState.onCourtIds = [];
+    } else {
+      matchState = window.createInitialMatchState(currentTeamKey);
+    }
     saveState();
     activeTab = 'ROSTER';
     renderApp();
@@ -1956,7 +1997,6 @@
     }).join('');
 
     const currentTeamKey = matchState.selectedTeamKey || 'B11_DD2';
-    const currentPrefix = matchState.folderPrefix || (currentTeamKey === 'B15_DD5' ? '2026Summer_B15_DD5_' : '2026Summer_B11_DD2_');
 
     return `
       <div class="setup-grid">
@@ -1967,17 +2007,26 @@
             <div class="team-selector-pills">
               <button type="button" class="team-select-btn ${currentTeamKey === 'B11_DD2' ? 'active' : ''}"
                       onclick="window.selectTeamProfile('B11_DD2')">
-                B11 Dunker 2 (Default)
-                <small>Prefix: 2026Summer_B11_DD2_</small>
+                B11 Dunker 2
               </button>
               <button type="button" class="team-select-btn ${currentTeamKey === 'B15_DD5' ? 'active' : ''}"
                       onclick="window.selectTeamProfile('B15_DD5')">
                 B15 Dunker 5
-                <small>Prefix: 2026Summer_B15_DD5_</small>
+              </button>
+              <button type="button" class="team-select-btn ${currentTeamKey === 'CUSTOM' ? 'active' : ''}"
+                      onclick="window.selectTeamProfile('CUSTOM')">
+                Custom Team
               </button>
             </div>
-            <small style="color:#64748b;font-size:12px;">Google Drive Save Folder: <code>${currentPrefix}${window.escapeHtml(matchState.opponentName)}_yyyymmddhhmmss</code></small>
           </div>
+          ${currentTeamKey === 'CUSTOM' ? `
+            <div class="form-row">
+              <label>Custom Team Name</label>
+              <input type="text" id="custom-team-name-input" placeholder="Enter your team name"
+                     value="${window.escapeHtml(matchState.teamName)}"
+                     onchange="window.updateCustomTeamName(this.value)" />
+            </div>
+          ` : ''}
           <div class="form-row">
             <label>Opponent Team Name</label>
             <input type="text" value="${window.escapeHtml(matchState.opponentName)}"
@@ -2013,7 +2062,9 @@
           </div>
 
           <div class="roster-setup-list">
-            ${rosterRowsHtml || '<div class="empty-note" style="padding:14px;text-align:center;color:#64748b;">No roster loaded yet. Connect Google Drive in the section below to load your team roster.</div>'}
+            ${rosterRowsHtml || (currentTeamKey === 'CUSTOM'
+              ? '<div class="empty-note" style="padding:14px;text-align:center;color:#64748b;">Custom Team selected — add players using the form below.</div>'
+              : '<div class="empty-note" style="padding:14px;text-align:center;color:#64748b;">No roster loaded yet. Connect Google Drive in the section below to load your team roster.</div>')}
           </div>
 
           <div class="fillin-box">
@@ -2056,7 +2107,7 @@
   // Initialize on DOM load
   window.addEventListener('DOMContentLoaded', () => {
     renderApp();
-    if (!matchState.players || matchState.players.length === 0) {
+    if (matchState.selectedTeamKey !== 'CUSTOM' && (!matchState.players || matchState.players.length === 0)) {
       window.syncRostersFromGoogleDriveOnce(true);
     }
   });
