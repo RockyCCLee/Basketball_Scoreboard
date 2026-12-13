@@ -25,14 +25,17 @@ window.createInitialMatchState = function(teamKey = 'B11_DD2') {
 
   const starters = players.filter(p => p.isPlaying && p.isStarter).map(p => p.id);
 
+  const defaultOppTeam = (window.OPPONENT_TEAMS && window.OPPONENT_TEAMS[0]) || { name: 'Opponent Team', logoKey: '' };
+  const defaultOppLogo = (window.getOpponentLogoForName && window.getOpponentLogoForName(defaultOppTeam.name)) || cfg.defaultOpponentLogoBase64;
+
   return {
     matchId: 'match_' + Date.now(),
     selectedTeamKey: teamProfile.id,
     folderPrefix: teamProfile.folderPrefix,
     teamName: teamProfile.teamName,
     teamLogo: cfg.teamLogoBase64,
-    opponentName: 'Opponent Team',
-    opponentLogo: cfg.defaultOpponentLogoBase64,
+    opponentName: defaultOppTeam.name,
+    opponentLogo: defaultOppLogo,
     gameDate: formattedDate,
     isHomeGame: false,
     seasonRecord: '',

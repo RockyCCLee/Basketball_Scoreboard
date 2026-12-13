@@ -285,3 +285,118 @@ window.saveMatchToGoogleDrive = async function(state, htmlContent) {
 
   throw new Error('NEEDS_CONFIG');
 };
+
+/**
+ * HISTORY VIEW: List all saved matches (HTML & JSON) from Google Drive folder 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1
+ */
+window.listHistoryFromGoogleDrive = async function() {
+  const settings = window.getDriveSettings();
+  const parentFolderId = settings.parentFolderId || window.DUNKERS_CONFIG.googleDriveFolderId;
+
+  // 1. Google Apps Script Web App Bridge
+  if (settings.appsScriptUrl && settings.appsScriptUrl.trim()) {
+    const urlError = window.validateAppsScriptUrl(settings.appsScriptUrl);
+    if (urlError) throw new Error(urlError);
+
+    const resp = await fetch(settings.appsScriptUrl.trim(), {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'LIST_HISTORY',
+        parentFolderId,
+        secretKey: settings.secretKey || ''
+      })
+    });
+    const result = await resp.json();
+    if (!result.ok) {
+      throw new Error(result.error || 'Apps Script LIST_HISTORY failed');
+    }
+    return result.items || [];
+  }
+
+  // 2. Direct Google Drive REST API v3 (OAuth or API Key)
+  const hasOAuth = settings.oauthAccessToken && settings.oauthAccessToken.trim();
+  const hasApiKey = settings.googleApiKey && settings.googleApiKey.trim();
+  if (hasOAuth || hasApiKey) {
+    const keyParam = hasApiKey && !hasOAuth ? `&key=${encodeURIComponent(settings.googleApiKey.trim())}` : '';
+    const headers = hasOAuth ? { 'Authorization': `Bearer ${settings.oauthAccessToken.trim()}` } : {};
+    const q = encodeURIComponent(`'${parentFolderId}' in parents and trashed = false`);
+    const listResp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,mimeType,modifiedTime)&orderBy=modifiedTime desc${keyParam}`, { headers });
+    if (!listResp.ok) {
+      throw new Error(`Google Drive history list failed (${listResp.status})`);
+    }
+    const listData = await listResp.json();
+    const items = [];
+    for (const f of (listData.files || [])) {
+      if (f.mimeType === 'application/vnd.google-apps.folder') {
+        const subQ = encodeURIComponent(`'${f.id}' in parents and trashed = false`);
+        const subResp = await fetch(`https://www.googleapis.com/drive/v3/files?q=${subQ}&fields=files(id,name)${keyParam}`, { headers });
+        if (subResp.ok) {
+          const subData = await subResp.json();
+          const htmlF = (subData.files || []).find(sf => sf.name.toLowerCase().endsWith('.html'));
+          const jsonF = (subData.files || []).find(sf => sf.name.toLowerCase().endsWith('.json'));
+          if (htmlF || jsonF) {
+            items.push({
+              id: f.id,
+              folderName: f.name,
+              htmlFileId: htmlF ? htmlF.id : null,
+              htmlFileName: htmlF ? htmlF.name : null,
+              jsonFileId: jsonF ? jsonF.id : null,
+              updatedAt: f.modifiedTime
+            });
+          }
+        }
+      } else if (f.name.toLowerCase().endsWith('.html')) {
+        items.push({
+          id: f.id,
+          folderName: f.name.replace(/\.html$/i, ''),
+          htmlFileId: f.id,
+          htmlFileName: f.name,
+          jsonFileId: null,
+          updatedAt: f.modifiedTime
+        });
+      }
+    }
+    return items;
+  }
+
+  throw new Error('NEEDS_CONFIG');
+};
+
+/**
+ * HISTORY VIEW: Fetch a single HTML or JSON file from Google Drive by fileId
+ */
+window.fetchHistoryFileFromGoogleDrive = async function(fileId) {
+  const settings = window.getDriveSettings();
+
+  if (settings.appsScriptUrl && settings.appsScriptUrl.trim()) {
+    const resp = await fetch(settings.appsScriptUrl.trim(), {
+      method: 'POST',
+      redirect: 'follow',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'GET_HISTORY_FILE',
+        fileId,
+        secretKey: settings.secretKey || ''
+      })
+    });
+    const result = await resp.json();
+    if (!result.ok) {
+      throw new Error(result.error || 'Apps Script GET_HISTORY_FILE failed');
+    }
+    return result.content || '';
+  }
+
+  const hasOAuth = settings.oauthAccessToken && settings.oauthAccessToken.trim();
+  const hasApiKey = settings.googleApiKey && settings.googleApiKey.trim();
+  if (hasOAuth || hasApiKey) {
+    const keyParam = hasApiKey && !hasOAuth ? `&key=${encodeURIComponent(settings.googleApiKey.trim())}` : '';
+    const headers = hasOAuth ? { 'Authorization': `Bearer ${settings.oauthAccessToken.trim()}` } : {};
+    const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media${keyParam}`, { headers });
+    if (!resp.ok) throw new Error(`Failed to fetch Drive file (${resp.status})`);
+    return await resp.text();
+  }
+
+  throw new Error('NEEDS_CONFIG');
+};

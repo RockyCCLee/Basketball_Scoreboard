@@ -4,9 +4,21 @@
   const STORAGE_KEY = 'b11_dunkers_2_current_match_v1';
 
   let matchState = loadSavedState() || window.createInitialMatchState();
+  let activePage = 'HOME'; // 'HOME' | 'SCOREBOARD' | 'HISTORY'
   let activeTab = 'SCORING'; // 'SCORING' | 'STATS' | 'ROSTER'
   let activeStatsSubTab = 'BOX_SCORE'; // 'BOX_SCORE' | 'SHOT_CHART' | 'GAME_FLOW'
   let shotChartPlayerFilter = 'ALL'; // 'ALL' or player.id
+
+  // History Page State
+  let historyLoadedOnce = false;
+  let historyLoading = false;
+  let historyRecords = [];
+  let historyDriveStatus = 'NOT_CONFIGURED';
+  let historyDriveError = null;
+  let historyTeamFilter = 'ALL'; // 'ALL' | 'B11_DD2' | 'B15_DD5'
+  let historyViewMode = 'HTML_LIST'; // 'HTML_LIST' (View 1) | 'TRACK_RECORDS' (View 2)
+  let selectedHistoryHtmlId = null;
+  let selectedHistoryPlayerName = null;
 
   // Guided Action Flow Wizard State
   // steps: 'SELECT_PLAYER' -> 'SELECT_ZONE' -> 'SELECT_ASSIST'
@@ -26,6 +38,7 @@
 
   // Auto/manual possession-switch visual feedback & new PBP flash state
   let justAutoSwitchedMode = null; // 'OFFENCE' | 'DEFENCE' | null
+  let lastSwitchDirection = null;  // 'LTR' (Offence->Defence) | 'RTL' (Defence->Offence) | null
   let possSwitchToastTimer = null;
   let lastAddedEventId = null;
 
@@ -269,11 +282,13 @@
   window.setPossessionMode = function(mode) {
     const nextMode = mode === 'DEFENCE' ? 'DEFENCE' : 'OFFENCE';
     if (matchState.possessionMode !== nextMode) {
+      lastSwitchDirection = nextMode === 'DEFENCE' ? 'LTR' : 'RTL';
       matchState.possessionMode = nextMode;
       justAutoSwitchedMode = nextMode;
       saveState();
       renderApp();
       justAutoSwitchedMode = null;
+      lastSwitchDirection = null;
     }
   };
 
@@ -292,8 +307,19 @@
     };
     matchState.events.push(ev);
     lastAddedEventId = ev.id;
+
+    // Auto-switch to Offence when clicking +1/+2/+3 for the other team (not -1)
+    if (ptsDelta > 0 && matchState.possessionMode !== 'OFFENCE') {
+      matchState.possessionMode = 'OFFENCE';
+      justAutoSwitchedMode = 'OFFENCE';
+      lastSwitchDirection = 'RTL';
+      showPossessionSwitchToast('OFFENCE', `Opponent +${ptsDelta}`);
+    }
+
     saveState();
     renderApp();
+    justAutoSwitchedMode = null;
+    lastSwitchDirection = null;
     lastAddedEventId = null;
   };
 
@@ -472,6 +498,7 @@
     // Auto-switch possession when action definitely changes possession
     const targetMode = AUTO_POSSESSION_SWITCH_MAP[actionType];
     if (targetMode && matchState.possessionMode !== targetMode) {
+      lastSwitchDirection = targetMode === 'DEFENCE' ? 'LTR' : 'RTL';
       matchState.possessionMode = targetMode;
       justAutoSwitchedMode = targetMode;
       showPossessionSwitchToast(targetMode, actionShort);
@@ -481,6 +508,7 @@
     renderWizardModal();
     renderApp();
     justAutoSwitchedMode = null;
+    lastSwitchDirection = null;
     lastAddedEventId = null;
   }
 
@@ -995,6 +1023,27 @@
     renderApp();
   };
 
+  window.selectOpponentFromDropdown = function(value) {
+    if (value === '__CUSTOM__') {
+      matchState.isCustomOpponent = true;
+      if ((window.OPPONENT_TEAMS || []).some(t => t.name === matchState.opponentName)) {
+        matchState.opponentName = 'Custom Opponent';
+      }
+      saveState();
+      renderApp();
+      const inp = document.getElementById('custom-opponent-name-input');
+      if (inp) inp.focus();
+      return;
+    }
+    matchState.isCustomOpponent = false;
+    matchState.opponentName = value;
+    if (typeof window.getOpponentLogoForName === 'function') {
+      matchState.opponentLogo = window.getOpponentLogoForName(value);
+    }
+    saveState();
+    renderApp();
+  };
+
   window.handleOpponentLogoUpload = function(inputEl) {
     const file = inputEl && inputEl.files && inputEl.files[0];
     if (!file) return;
@@ -1226,6 +1275,9 @@
 
   window.downloadEasyStatsHTML = function() {
     const htmlStr = buildFullExportHTMLString();
+    if (typeof window.saveToLocalHistoryCache === 'function') {
+      window.saveToLocalHistoryCache(matchState, htmlStr);
+    }
     const filename = window.getExportHtmlFilename(matchState);
     const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1284,6 +1336,9 @@
         btn.innerHTML = `${window.icon('refresh')}Creating _yyyymmddhhmmss Folder & Saving...`;
       }
       const htmlStr = buildFullExportHTMLString();
+      if (typeof window.saveToLocalHistoryCache === 'function') {
+        window.saveToLocalHistoryCache(matchState, htmlStr);
+      }
       const res = await window.saveMatchToGoogleDrive(matchState, htmlStr);
       alert(`Saved to Google Drive!\n\nCreated Subfolder:\n${res.subfolderName}\n\nParent Folder: 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1`);
     } catch (err) {
@@ -1454,25 +1509,317 @@
   };
 
   // ============================================================================
+  // PAGE NAVIGATION (HOME / SCOREBOARD / HISTORY) & HISTORY CONTROLS
+  // ============================================================================
+  window.openPage = function(pageName) {
+    activePage = pageName;
+    if (pageName === 'HISTORY' && !historyLoadedOnce) {
+      window.refreshHistoryRecords();
+    } else {
+      renderApp();
+    }
+  };
+
+  window.refreshHistoryRecords = async function() {
+    historyLoading = true;
+    selectedHistoryHtmlId = null;
+    renderApp();
+    try {
+      const res = await window.loadAllHistoryRecords();
+      historyRecords = res.records || [];
+      historyDriveStatus = res.driveStatus || 'NOT_CONFIGURED';
+      historyDriveError = res.driveError || null;
+      historyLoadedOnce = true;
+    } catch (err) {
+      historyDriveStatus = 'ERROR';
+      historyDriveError = err ? err.message : String(err);
+    } finally {
+      historyLoading = false;
+      renderApp();
+    }
+  };
+
+  window.setHistoryTeamFilter = function(teamKey) {
+    historyTeamFilter = teamKey;
+    selectedHistoryHtmlId = null;
+    selectedHistoryPlayerName = null;
+    renderApp();
+  };
+
+  window.setHistoryViewMode = function(mode) {
+    historyViewMode = mode;
+    selectedHistoryHtmlId = null;
+    renderApp();
+  };
+
+  window.openHistoryHtmlViewer = function(recId) {
+    selectedHistoryHtmlId = recId;
+    renderApp();
+  };
+
+  window.closeHistoryHtmlViewer = function() {
+    selectedHistoryHtmlId = null;
+    renderApp();
+  };
+
+  window.selectHistoryPlayer = function(playerName) {
+    selectedHistoryPlayerName = playerName;
+    renderApp();
+  };
+
+  function getFilteredHistoryRecords() {
+    if (historyTeamFilter === 'ALL') return historyRecords;
+    return historyRecords.filter(r => r.teamKey === historyTeamFilter);
+  }
+
+  function renderHomePage() {
+    const logoSrc = matchState.teamLogo || window.DUNKERS_CONFIG.teamLogoBase64;
+    return `
+      <div class="home-landing-page">
+        <div class="home-arena-lights"></div>
+        <div class="home-logo-stage">
+          <div class="home-logo-aura"></div>
+          <div class="home-logo-ring"></div>
+          <div class="home-logo-3d-wrap">
+            <img src="${logoSrc}" alt="Donvale Dunkers 3D Logo" />
+          </div>
+        </div>
+        <h1 class="home-title">Donvale Dunkers</h1>
+        <p class="home-subtitle">Basketball Scoreboard &amp; Season Analytics</p>
+        <div class="home-actions-grid">
+          <button class="btn-home-card" onclick="window.openPage('SCOREBOARD')">
+            <div class="home-card-icon">${window.icon('basketball', 'icon-only')}</div>
+            <div class="home-card-text">
+              <strong>Scoreboard</strong>
+              <span>Live game scoring, shot zones, possession % &amp; box score</span>
+            </div>
+          </button>
+          <button class="btn-home-card" onclick="window.openPage('HISTORY')">
+            <div class="home-card-icon icon-history">${window.icon('history', 'icon-only')}</div>
+            <div class="home-card-text">
+              <strong>Browse the History</strong>
+              <span>View saved Easy Stats HTML reports &amp; team/player track records</span>
+            </div>
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderHistoryPage() {
+    const filtered = getFilteredHistoryRecords();
+    const agg = window.aggregateHistoryStats(filtered);
+
+    const headerBar = `
+      <header class="history-header-bar">
+        <button class="btn-home-nav" onclick="window.openPage('HOME')">${window.icon('arrowLeft')}Home</button>
+        <h2>${window.icon('history')}Match History</h2>
+        <button class="btn-home-nav" onclick="window.refreshHistoryRecords()" title="Reload History">${window.icon('refresh', 'icon-only')}</button>
+      </header>
+    `;
+
+    const controlsHtml = `
+      <div class="history-controls-card">
+        <div class="history-team-pills">
+          <button class="history-team-pill ${historyTeamFilter === 'ALL' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('ALL')">All Teams (${historyRecords.length})</button>
+          <button class="history-team-pill ${historyTeamFilter === 'B11_DD2' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('B11_DD2')">B11 Dunker 2</button>
+          <button class="history-team-pill ${historyTeamFilter === 'B15_DD5' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('B15_DD5')">B15 Dunker 5</button>
+        </div>
+        <div class="history-view-tabs">
+          <button class="history-view-btn ${historyViewMode === 'HTML_LIST' ? 'active' : ''}" onclick="window.setHistoryViewMode('HTML_LIST')">
+            ${window.icon('fileHtml')}View 1: History HTML
+          </button>
+          <button class="history-view-btn ${historyViewMode === 'TRACK_RECORDS' ? 'active' : ''}" onclick="window.setHistoryViewMode('TRACK_RECORDS')">
+            ${window.icon('trophy')}View 2: Track Records
+          </button>
+        </div>
+      </div>
+    `;
+
+    let driveNoticeHtml = '';
+    if (historyDriveStatus === 'NOT_CONFIGURED') {
+      driveNoticeHtml = `
+        <div style="background:rgba(56,189,248,0.14);border:1px solid rgba(125,211,252,0.4);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span>Showing local history. Connect Google Drive to browse all cloud reports.</span>
+          <button class="btn-home-nav" onclick="window.openDriveSettingsModal()">${window.icon('sliders')}Drive Setup</button>
+        </div>
+      `;
+    } else if (historyDriveStatus === 'ERROR' && historyDriveError) {
+      const isOldScript = String(historyDriveError).includes('Unknown action: LIST_HISTORY');
+      const friendlyMsg = isOldScript
+        ? 'Your deployed Google Apps Script needs to be updated with the latest google-drive-bridge/Code.gs (Deploy -> Manage deployments -> Edit -> New version -> Deploy) to browse cloud history.'
+        : `Google Drive sync note: ${historyDriveError}`;
+      driveNoticeHtml = `
+        <div style="background:rgba(248,113,113,0.18);border:1px solid rgba(252,165,165,0.5);border-radius:10px;padding:9px 12px;margin-bottom:10px;font-size:12.5px;">
+          ${window.escapeHtml(friendlyMsg)}
+        </div>
+      `;
+    }
+
+    let bodyHtml = '';
+    if (historyLoading) {
+      bodyHtml = `<div class="history-chart-card" style="text-align:center;padding:30px;">${window.icon('refresh')}Loading match history...</div>`;
+    } else if (filtered.length === 0) {
+      bodyHtml = `<div class="history-chart-card" style="text-align:center;padding:28px;color:rgba(203,213,225,0.85);">No saved matches found for this team yet. Save a match or connect Google Drive above.</div>`;
+    } else if (historyViewMode === 'HTML_LIST') {
+      // VIEW 1: Browse History HTML
+      const selectedRec = selectedHistoryHtmlId ? filtered.find(r => r.id === selectedHistoryHtmlId) : null;
+      if (selectedRec) {
+        const escapedSrcdoc = window.escapeHtml(selectedRec.htmlContent || '<p>No HTML content</p>');
+        bodyHtml = `
+          <div class="history-iframe-shell">
+            <div class="history-iframe-bar">
+              <button class="btn-home-nav" onclick="window.closeHistoryHtmlViewer()">${window.icon('arrowLeft')}Back to List</button>
+              <strong style="font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${window.escapeHtml(selectedRec.teamName)} vs ${window.escapeHtml(selectedRec.opponentName)} (${selectedRec.ourScore}-${selectedRec.oppScore})</strong>
+            </div>
+            <iframe class="history-html-frame" srcdoc="${escapedSrcdoc}"></iframe>
+          </div>
+        `;
+      } else {
+        const cardsHtml = filtered.map(rec => `
+          <div class="history-match-card" onclick="window.openHistoryHtmlViewer('${window.escapeHtml(rec.id)}')">
+            <div class="hm-left">
+              <div class="hm-title">${window.escapeHtml(rec.teamName)} vs ${window.escapeHtml(rec.opponentName)}</div>
+              <div class="hm-meta">${window.escapeHtml(rec.gameDate || 'Unknown Date')} • ${rec.source === 'GOOGLE_DRIVE' ? 'Google Drive' : (rec.source === 'LOCAL_WORKSPACE' ? 'Local HTML' : 'Saved Locally')}</div>
+            </div>
+            <div class="hm-score-box">
+              <span class="hm-score">${rec.ourScore} - ${rec.oppScore}</span>
+              <span class="hm-result-badge res-${rec.result}">${rec.result}</span>
+            </div>
+          </div>
+        `).join('');
+        bodyHtml = `<div class="history-match-list">${cardsHtml}</div>`;
+      }
+    } else {
+      // VIEW 2: Team & Player Track Records + Charts
+      const t = agg.team;
+      const activePlayer = (selectedHistoryPlayerName && agg.players.find(p => p.name === selectedHistoryPlayerName))
+        || agg.players[0]
+        || null;
+
+      const playerSelectOpts = agg.players.map(p =>
+        `<option value="${window.escapeHtml(p.name)}" ${activePlayer && activePlayer.name === p.name ? 'selected' : ''}>${window.escapeHtml(p.name)} (${p.gp} GP • ${p.ppg} PPG • ${p.rpg} RPG • ${p.apg} APG)</option>`
+      ).join('');
+
+      const playerTableRows = agg.players.map(p => `
+        <tr onclick="window.selectHistoryPlayer('${window.escapeHtml(p.name).replace(/'/g, "\\'")}')" style="cursor:pointer;${activePlayer && activePlayer.name === p.name ? 'background:#eff6ff;' : ''}">
+          <td class="col-blue"><strong>${window.escapeHtml(p.name)}</strong></td>
+          <td>${p.gp}</td>
+          <td><strong>${p.ppg}</strong></td>
+          <td>${p.rpg}</td>
+          <td>${p.apg}</td>
+          <td>${p.spg}</td>
+          <td>${p.bpg}</td>
+          <td>${p.fgPct}%</td>
+          <td>${p.fg3Pct}%</td>
+          <td>${p.ftPct}%</td>
+          <td>${p.avgPm}</td>
+          <td><strong>${p.pts}</strong></td>
+        </tr>
+      `).join('');
+
+      bodyHtml = `
+        <div class="history-kpi-grid">
+          <div class="history-kpi-card">
+            <div class="history-kpi-val">${t.wins}-${t.losses}${t.draws > 0 ? '-' + t.draws : ''}</div>
+            <div class="history-kpi-lbl">W-L Record (${t.gp} GP)</div>
+          </div>
+          <div class="history-kpi-card">
+            <div class="history-kpi-val">${t.ppg}</div>
+            <div class="history-kpi-lbl">Team PPG</div>
+          </div>
+          <div class="history-kpi-card">
+            <div class="history-kpi-val">${t.oppg}</div>
+            <div class="history-kpi-lbl">Opp PPG</div>
+          </div>
+          <div class="history-kpi-card">
+            <div class="history-kpi-val">${t.fgPct}%</div>
+            <div class="history-kpi-lbl">Team FG% (3P: ${t.fg3Pct}%)</div>
+          </div>
+        </div>
+
+        <div class="history-chart-card">
+          <h3>${window.icon('gameflow')}Team Score Trend (Our Score vs Opponent)</h3>
+          <canvas id="history-team-trend-canvas" class="history-chart-canvas" width="760" height="300"></canvas>
+        </div>
+
+        <div class="history-chart-card">
+          <h3>${window.icon('stats')}Player Game-by-Game Track Record</h3>
+          ${activePlayer ? `
+            <select class="shotchart-player-select" onchange="window.selectHistoryPlayer(this.value)" style="margin-bottom:10px;">
+              ${playerSelectOpts}
+            </select>
+            <canvas id="history-player-trend-canvas" class="history-chart-canvas" width="760" height="280"></canvas>
+          ` : '<p style="color:#94a3b8;font-size:13px;">No player stats available.</p>'}
+        </div>
+
+        <div class="boxscore-card">
+          <h3 style="margin:0 0 10px 0;font-size:15.5px;">${window.icon('roster')}Player Season Averages (Tap a player to chart)</h3>
+          <div class="table-scroll-wrap">
+            <table class="live-boxscore-table">
+              <thead>
+                <tr>
+                  <th>PLAYER</th><th>GP</th><th>PPG</th><th>RPG</th><th>APG</th><th>SPG</th><th>BPG</th><th>FG%</th><th>3P%</th><th>FT%</th><th>+/-</th><th>TOT PTS</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${playerTableRows}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    return headerBar + `<main class="app-main-content">${controlsHtml}${driveNoticeHtml}${bodyHtml}</main>`;
+  }
+
+  // ============================================================================
   // MAIN RENDER FUNCTION
   // ============================================================================
   function renderApp() {
     ensureClockLoop();
-    const computed = window.computeMatchStats(matchState);
     const root = document.getElementById('app-root');
     if (!root) return;
 
+    if (activePage === 'HOME') {
+      root.innerHTML = renderHomePage();
+      return;
+    }
+
+    if (activePage === 'HISTORY') {
+      root.innerHTML = renderHistoryPage();
+      if (!historyLoading && historyViewMode === 'TRACK_RECORDS') {
+        const filtered = getFilteredHistoryRecords();
+        const agg = window.aggregateHistoryStats(filtered);
+        const teamCanvas = document.getElementById('history-team-trend-canvas');
+        if (teamCanvas && agg.chrono.length > 0) {
+          window.renderHistoryTeamTrendCanvas(teamCanvas, agg.chrono);
+        }
+        const activePlayer = (selectedHistoryPlayerName && agg.players.find(p => p.name === selectedHistoryPlayerName))
+          || agg.players[0]
+          || null;
+        const playerCanvas = document.getElementById('history-player-trend-canvas');
+        if (playerCanvas && activePlayer) {
+          window.renderHistoryPlayerTrendCanvas(playerCanvas, activePlayer);
+        }
+      }
+      return;
+    }
+
+    const computed = window.computeMatchStats(matchState);
     const isOffence = matchState.possessionMode !== 'DEFENCE';
     const poss = computed.possession;
 
-    // Top Header (Clock, Pause/Resume, Adjust, Period selector & Scoreboard Banner)
+    // Top Header (Home button, Period selector, Clock, Pause/Resume, Adjust, Save & Scoreboard Banner)
     const headerHtml = `
       <header class="top-app-header">
         <div class="top-clock-bar">
-          <div class="period-select-wrap">
+          <div class="period-select-wrap" style="display:flex;align-items:center;gap:4px;">
+            <button class="btn-home-nav" onclick="window.openPage('HOME')" title="Back to Main Page" aria-label="Home">${window.icon('home', 'icon-only')}</button>
             <select class="period-select" onchange="window.changePeriod(this.value)">
-              <option value="H1" ${matchState.currentPeriod === 'H1' ? 'selected' : ''}>H1 (Half 1)</option>
-              <option value="H2" ${matchState.currentPeriod === 'H2' ? 'selected' : ''}>H2 (Half 2)</option>
+              <option value="H1" ${matchState.currentPeriod === 'H1' ? 'selected' : ''}>H1</option>
+              <option value="H2" ${matchState.currentPeriod === 'H2' ? 'selected' : ''}>H2</option>
               <option value="OT" ${matchState.currentPeriod === 'OT' ? 'selected' : ''}>OT</option>
             </select>
           </div>
@@ -1572,11 +1919,12 @@
   function renderScoringTab(computed, isOffence, poss) {
     const offSwitchedCls = justAutoSwitchedMode === 'OFFENCE' ? ' poss-auto-switched' : '';
     const defSwitchedCls = justAutoSwitchedMode === 'DEFENCE' ? ' poss-auto-switched' : '';
-    const padSwitchedCls = justAutoSwitchedMode ? ' pad-auto-switched' : '';
+    const toggleSweepCls = lastSwitchDirection === 'LTR' ? ' sweep-ltr' : (lastSwitchDirection === 'RTL' ? ' sweep-rtl' : '');
+    const padSwitchedCls = lastSwitchDirection === 'LTR' ? ' pad-sweep-ltr' : (lastSwitchDirection === 'RTL' ? ' pad-sweep-rtl' : '');
 
-    // 1. Offence / Defence Toggle Bar with live Possession %
+    // 1. Offence / Defence Toggle Bar with live Possession % & Directional Light Shift
     const toggleHtml = `
-      <div class="possession-toggle-container">
+      <div class="possession-toggle-container${toggleSweepCls}">
         <button class="poss-toggle-btn poss-offence ${isOffence ? 'active' : ''}${offSwitchedCls}"
                 onclick="window.setPossessionMode('OFFENCE')">
           <div class="poss-title">${window.icon('basketball')}OFFENCE</div>
@@ -2030,10 +2378,27 @@
             </div>
           ` : ''}
           <div class="form-row">
-            <label>Opponent Team Name</label>
-            <input type="text" value="${window.escapeHtml(matchState.opponentName)}"
-                   onchange="window.updateMatchSetupField('opponentName', this.value)" />
+            <label>Opponent Team</label>
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="${matchState.opponentLogo}" alt="Opponent Logo"
+                   style="width:44px;height:44px;border-radius:50%;object-fit:contain;background:#0f172a;border:1.5px solid #cbd5e1;flex-shrink:0;" />
+              <select style="flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1.5px solid #cbd5e1;font-size:14.5px;font-weight:700;"
+                      onchange="window.selectOpponentFromDropdown(this.value)">
+                ${(window.OPPONENT_TEAMS || []).map(t =>
+                  `<option value="${window.escapeHtml(t.name)}" ${!matchState.isCustomOpponent && matchState.opponentName === t.name ? 'selected' : ''}>${window.escapeHtml(t.name)}</option>`
+                ).join('')}
+                <option value="__CUSTOM__" ${matchState.isCustomOpponent || !(window.OPPONENT_TEAMS || []).some(t => t.name === matchState.opponentName) ? 'selected' : ''}>Custom Opponent...</option>
+              </select>
+            </div>
           </div>
+          ${(matchState.isCustomOpponent || !(window.OPPONENT_TEAMS || []).some(t => t.name === matchState.opponentName)) ? `
+            <div class="form-row">
+              <label>Custom Opponent Name</label>
+              <input type="text" id="custom-opponent-name-input" placeholder="Enter opponent team name"
+                     value="${window.escapeHtml(matchState.opponentName)}"
+                     onchange="window.updateMatchSetupField('opponentName', this.value)" />
+            </div>
+          ` : ''}
           <div class="form-row-2col">
             <div>
               <label>Match Date</label>

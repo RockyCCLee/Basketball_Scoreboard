@@ -86,6 +86,80 @@ function doPost(e) {
       });
     }
 
+    // HISTORY VIEW: List all saved match subfolders, HTML files & JSON match data in 14BGvyAmc0jLTixB6bKnXpsGHAGuAfuS1
+    if (payload.action === 'LIST_HISTORY') {
+      var hParentId = payload.parentFolderId || RESULTS_FOLDER_ID;
+      var hParent = DriveApp.getFolderById(hParentId);
+      var items = [];
+
+      // Check direct HTML files in parent folder as well as subfolders
+      var directFiles = hParent.getFiles();
+      while (directFiles.hasNext()) {
+        var df = directFiles.next();
+        if (df.getName().toLowerCase().indexOf('.html') !== -1) {
+          items.push({
+            id: df.getId(),
+            folderName: df.getName().replace(/\.html$/i, ''),
+            htmlFileId: df.getId(),
+            htmlFileName: df.getName(),
+            jsonFileId: null,
+            updatedAt: df.getLastUpdated().toISOString()
+          });
+        }
+      }
+
+      var folders = hParent.getFolders();
+      while (folders.hasNext()) {
+        var sf = folders.next();
+        var htmlFileId = null;
+        var htmlFileName = null;
+        var jsonFileId = null;
+        var sfFiles = sf.getFiles();
+        while (sfFiles.hasNext()) {
+          var f2 = sfFiles.next();
+          var fname = f2.getName();
+          if (fname.toLowerCase().indexOf('.html') !== -1) {
+            htmlFileId = f2.getId();
+            htmlFileName = fname;
+          } else if (fname.toLowerCase().indexOf('.json') !== -1) {
+            jsonFileId = f2.getId();
+          }
+        }
+        if (htmlFileId || jsonFileId) {
+          items.push({
+            id: sf.getId(),
+            folderName: sf.getName(),
+            htmlFileId: htmlFileId,
+            htmlFileName: htmlFileName,
+            jsonFileId: jsonFileId,
+            updatedAt: sf.getLastUpdated().toISOString()
+          });
+        }
+      }
+
+      items.sort(function(a, b) {
+        return (b.updatedAt || '').localeCompare(a.updatedAt || '');
+      });
+
+      return jsonResponse({ ok: true, items: items });
+    }
+
+    // HISTORY VIEW: Fetch HTML or JSON file content by Drive File ID
+    if (payload.action === 'GET_HISTORY_FILE') {
+      var targetFileId = payload.fileId;
+      if (!targetFileId) {
+        return jsonResponse({ ok: false, error: 'Missing fileId' });
+      }
+      var targetFile = DriveApp.getFileById(targetFileId);
+      var textContent = targetFile.getBlob().getDataAsString('UTF-8');
+      return jsonResponse({
+        ok: true,
+        fileId: targetFileId,
+        fileName: targetFile.getName(),
+        content: textContent
+      });
+    }
+
     return jsonResponse({ ok: false, error: 'Unknown action: ' + payload.action });
   } catch (err) {
     return jsonResponse({ ok: false, error: String(err) });
