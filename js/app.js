@@ -15,7 +15,7 @@
   let historyRecords = [];
   let historyDriveStatus = 'NOT_CONFIGURED';
   let historyDriveError = null;
-  let historyTeamFilter = 'ALL'; // 'ALL' | 'B11_DD2' | 'B15_DD5'
+  let historyTeamFilter = 'B15_DD5'; // 'B15_DD5' (Default) | 'B11_DD2'
   let historyViewMode = 'HTML_LIST'; // 'HTML_LIST' (View 1) | 'TRACK_RECORDS' (View 2)
   let selectedHistoryHtmlId = null;
   let selectedHistoryPlayerName = null;
@@ -1568,8 +1568,15 @@
   };
 
   function getFilteredHistoryRecords() {
-    if (historyTeamFilter === 'ALL') return historyRecords;
     return historyRecords.filter(r => r.teamKey === historyTeamFilter);
+  }
+
+  function findDefaultHistoryPlayer(players) {
+    if (!players || players.length === 0) return null;
+    return players.find(p => {
+      const lower = (p.name || '').toLowerCase();
+      return lower.includes('burano') || lower.includes('b. lee') || lower.startsWith('#46 ');
+    }) || players[0];
   }
 
   function renderHomePage() {
@@ -1621,9 +1628,8 @@
     const controlsHtml = `
       <div class="history-controls-card">
         <div class="history-team-pills">
-          <button class="history-team-pill ${historyTeamFilter === 'ALL' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('ALL')">All Teams (${historyRecords.length})</button>
-          <button class="history-team-pill ${historyTeamFilter === 'B11_DD2' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('B11_DD2')">B11 Dunker 2</button>
           <button class="history-team-pill ${historyTeamFilter === 'B15_DD5' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('B15_DD5')">B15 Dunker 5</button>
+          <button class="history-team-pill ${historyTeamFilter === 'B11_DD2' ? 'active' : ''}" onclick="window.setHistoryTeamFilter('B11_DD2')">B11 Dunker 2</button>
         </div>
         <div class="history-view-tabs">
           <button class="history-view-btn ${historyViewMode === 'HTML_LIST' ? 'active' : ''}" onclick="window.setHistoryViewMode('HTML_LIST')">
@@ -1694,8 +1700,7 @@
       // VIEW 2: Team & Player Track Records + Charts
       const t = agg.team;
       const activePlayer = (selectedHistoryPlayerName && agg.players.find(p => p.name === selectedHistoryPlayerName))
-        || agg.players[0]
-        || null;
+        || findDefaultHistoryPlayer(agg.players);
 
       const playerSelectOpts = agg.players.map(p =>
         `<option value="${window.escapeHtml(p.name)}" ${activePlayer && activePlayer.name === p.name ? 'selected' : ''}>${window.escapeHtml(p.name)} (${p.gp} GP • ${p.ppg} PPG • ${p.rpg} RPG • ${p.apg} APG)</option>`
@@ -1797,8 +1802,7 @@
           window.renderHistoryTeamTrendCanvas(teamCanvas, agg.chrono);
         }
         const activePlayer = (selectedHistoryPlayerName && agg.players.find(p => p.name === selectedHistoryPlayerName))
-          || agg.players[0]
-          || null;
+          || findDefaultHistoryPlayer(agg.players);
         const playerCanvas = document.getElementById('history-player-trend-canvas');
         if (playerCanvas && activePlayer) {
           window.renderHistoryPlayerTrendCanvas(playerCanvas, activePlayer);
