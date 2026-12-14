@@ -1579,29 +1579,31 @@
     }) || players[0];
   }
 
+  window.replayLogoIntro = function() {
+    if (activePage === 'HOME') {
+      renderApp();
+    }
+  };
+
   function renderHomePage() {
-    const logoSrc = matchState.teamLogo || window.DUNKERS_CONFIG.teamLogoBase64;
     return `
       <div class="home-landing-page">
         <div class="home-arena-lights"></div>
-        <div class="home-logo-stage">
+        <div class="home-logo-stage" style="width:auto;height:auto;">
           <div class="home-logo-aura"></div>
-          <div class="home-logo-ring"></div>
-          <div class="home-logo-3d-wrap">
-            <img src="${logoSrc}" alt="Donvale Dunkers 3D Logo" />
-          </div>
+          ${window.build3DDunkersLogoAssembly()}
         </div>
-        <h1 class="home-title">Donvale Dunkers</h1>
-        <p class="home-subtitle">Basketball Scoreboard &amp; Season Analytics</p>
+        <h1 class="home-title home-title-anim">Donvale Dunkers</h1>
+        <p class="home-subtitle home-subtitle-anim">Basketball Scoreboard &amp; Season Analytics</p>
         <div class="home-actions-grid">
-          <button class="btn-home-card" onclick="window.openPage('SCOREBOARD')">
+          <button class="btn-home-card home-btn-anim-1" onclick="window.openPage('SCOREBOARD')">
             <div class="home-card-icon">${window.icon('basketball', 'icon-only')}</div>
             <div class="home-card-text">
               <strong>Scoreboard</strong>
               <span>Live game scoring, shot zones, possession % &amp; box score</span>
             </div>
           </button>
-          <button class="btn-home-card" onclick="window.openPage('HISTORY')">
+          <button class="btn-home-card home-btn-anim-2" onclick="window.openPage('HISTORY')">
             <div class="home-card-icon icon-history">${window.icon('history', 'icon-only')}</div>
             <div class="home-card-text">
               <strong>Browse the History</strong>

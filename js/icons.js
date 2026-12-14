@@ -38,3 +38,128 @@ window.icon = function(name, extraClass = '') {
   const svg = window.UI_ICONS[name] || '';
   return `<span class="ui-icon ${extraClass}" aria-hidden="true">${svg}</span>`;
 };
+
+
+// Multi-Layer 3D Assembling Donvale Dunkers Emblem for Main Page Intro
+window.build3DDunkersLogoAssembly = function() {
+  return `
+    <div class="dunkers-3d-assembly" onclick="window.replayLogoIntro()" title="Tap to replay 3D intro">
+      <!-- Shockwave Flash on Assembly Lock -->
+      <div class="d3d-impact-flash"></div>
+      <div class="d3d-impact-ring"></div>
+
+      <!-- Layer 1: Metallic Purple & Chrome Outer Ring (flies from Top-Deep) -->
+      <svg class="d3d-layer layer-outer-ring" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="ringPurple" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#c084fc"/>
+            <stop offset="35%" stop-color="#6b21a8"/>
+            <stop offset="70%" stop-color="#3b0764"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+          <linearGradient id="ringChrome" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="45%" stop-color="#cbd5e1"/>
+            <stop offset="55%" stop-color="#64748b"/>
+            <stop offset="100%" stop-color="#f1f5f9"/>
+          </linearGradient>
+        </defs>
+        <circle cx="180" cy="180" r="134" fill="#070d1f" stroke="url(#ringPurple)" stroke-width="14"/>
+        <circle cx="180" cy="180" r="141" fill="none" stroke="url(#ringChrome)" stroke-width="3"/>
+        <circle cx="180" cy="180" r="126" fill="none" stroke="url(#ringChrome)" stroke-width="2.5"/>
+      </svg>
+
+      <!-- Layer 2: 3D Crimson Basketball Left Hemisphere (flies from Far Left) -->
+      <svg class="d3d-layer layer-ball-left" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="ballRedL" cx="38%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#ff5c77"/>
+            <stop offset="42%" stop-color="#d91636"/>
+            <stop offset="82%" stop-color="#7a091d"/>
+            <stop offset="100%" stop-color="#3f040f"/>
+          </radialGradient>
+          <clipPath id="clipLeftHalf"><rect x="0" y="0" width="181" height="360"/></clipPath>
+        </defs>
+        <g clip-path="url(#clipLeftHalf)">
+          <circle cx="180" cy="180" r="122" fill="url(#ballRedL)"/>
+          <path d="M 180 58 L 180 302" stroke="#e2e8f0" stroke-width="6" fill="none"/>
+          <path d="M 58 180 L 180 180" stroke="#e2e8f0" stroke-width="5.5" fill="none"/>
+          <path d="M 96 92 C 138 130, 146 218, 102 272" stroke="#f8fafc" stroke-width="5.5" fill="none"/>
+          <path d="M 74 128 C 118 112, 152 106, 180 106" stroke="#cbd5e1" stroke-width="4.5" fill="none"/>
+        </g>
+      </svg>
+
+      <!-- Layer 3: 3D Crimson Basketball Right Hemisphere (flies from Far Right) -->
+      <svg class="d3d-layer layer-ball-right" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="ballRedR" cx="38%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#ff5c77"/>
+            <stop offset="42%" stop-color="#d91636"/>
+            <stop offset="82%" stop-color="#7a091d"/>
+            <stop offset="100%" stop-color="#3f040f"/>
+          </radialGradient>
+          <clipPath id="clipRightHalf"><rect x="179" y="0" width="181" height="360"/></clipPath>
+        </defs>
+        <g clip-path="url(#clipRightHalf)">
+          <circle cx="180" cy="180" r="122" fill="url(#ballRedR)"/>
+          <path d="M 180 58 L 180 302" stroke="#e2e8f0" stroke-width="6" fill="none"/>
+          <path d="M 180 180 L 302 180" stroke="#e2e8f0" stroke-width="5.5" fill="none"/>
+          <path d="M 264 92 C 222 130, 214 218, 258 272" stroke="#f8fafc" stroke-width="5.5" fill="none"/>
+          <path d="M 286 128 C 242 112, 208 106, 180 106" stroke="#cbd5e1" stroke-width="4.5" fill="none"/>
+        </g>
+      </svg>
+
+      <!-- Layer 4: DONVALE Teal 3D Beveled Banner (drops from Top-Front) -->
+      <svg class="d3d-layer layer-donvale-bar" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="tealBevel" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#67e8f9"/>
+            <stop offset="45%" stop-color="#06b6d4"/>
+            <stop offset="100%" stop-color="#0e7490"/>
+          </linearGradient>
+          <linearGradient id="barMetal" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#4c1d95"/>
+            <stop offset="100%" stop-color="#1e1b4b"/>
+          </linearGradient>
+        </defs>
+        <polygon points="74,116 286,116 274,160 86,160" fill="url(#barMetal)" stroke="#e2e8f0" stroke-width="3.5" stroke-linejoin="round"/>
+        <text x="180" y="149" text-anchor="middle" font-family="'Arial Black', 'Impact', sans-serif" font-weight="900" font-size="33" letter-spacing="2.5" fill="#083344" dy="2.5">DONVALE</text>
+        <text x="180" y="149" text-anchor="middle" font-family="'Arial Black', 'Impact', sans-serif" font-weight="900" font-size="33" letter-spacing="2.5" fill="url(#tealBevel)" stroke="#cffafe" stroke-width="0.6">DONVALE</text>
+      </svg>
+
+      <!-- Layer 5: DUNKERS 3D Purple Extruded Shield Backing (flies from Bottom-Left) -->
+      <svg class="d3d-layer layer-dunkers-back" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="shieldPurp" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#7e22ce"/>
+            <stop offset="50%" stop-color="#4c1d95"/>
+            <stop offset="100%" stop-color="#2e1065"/>
+          </linearGradient>
+        </defs>
+        <!-- Swept banner silhouette behind DUNKERS -->
+        <path d="M 16 154 L 344 154 L 336 250 Q 180 226 24 250 Z" fill="url(#shieldPurp)" stroke="#e2e8f0" stroke-width="4.5" stroke-linejoin="round"/>
+        <path d="M 22 160 L 338 160 L 331 243 Q 180 220 29 243 Z" fill="none" stroke="#c084fc" stroke-width="2" opacity="0.65"/>
+      </svg>
+
+      <!-- Layer 6: DUNKERS Brushed Chrome 3D Lettering (slams from Bottom-Right + Z) -->
+      <svg class="d3d-layer layer-dunkers-text" viewBox="0 0 360 360" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="chromeLetters" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="42%" stop-color="#e2e8f0"/>
+            <stop offset="52%" stop-color="#94a3b8"/>
+            <stop offset="78%" stop-color="#f8fafc"/>
+            <stop offset="100%" stop-color="#cbd5e1"/>
+          </linearGradient>
+        </defs>
+        <!-- 3D Extrusion Depth Shadow -->
+        <text x="180" y="220" text-anchor="middle" font-family="'Impact', 'Arial Black', sans-serif" font-weight="900" font-size="68" letter-spacing="1.5" fill="#1e1b4b" stroke="#1e1b4b" stroke-width="8" stroke-linejoin="round" dy="5">DUNKERS</text>
+        <!-- Chrome Metallic Front Face -->
+        <text x="180" y="220" text-anchor="middle" font-family="'Impact', 'Arial Black', sans-serif" font-weight="900" font-size="68" letter-spacing="1.5" fill="url(#chromeLetters)" stroke="#581c87" stroke-width="3.2" stroke-linejoin="round">DUNKERS</text>
+      </svg>
+
+      <!-- Diagonal Sheen Overlay After Assembly -->
+      <div class="d3d-sheen-overlay"></div>
+    </div>
+  `;
+};
